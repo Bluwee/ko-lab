@@ -1,0 +1,168 @@
+/* =====================================================================
+   UI-KERN – Aufbau, Sync, Refresh, Statuszeile, Transport-Anzeige
+   ===================================================================== */
+import { ENGINE } from '../audio/engine';
+import { effectiveTrim } from '../audio/prepare';
+import { hashOf } from '../audio/render';
+import { gainToDb, semisToRate } from '../audio/util';
+import { workletsEnabled, workletsReady } from '../audio/worklets/loader';
+import { PRESETS } from '../presets';
+import { bus, type StatusKind } from '../state/bus';
+import { INIT_SETTINGS, KO, getPath, outChannels, tailSeconds } from '../state/settings';
+import { STATE, current, holder, type Sample } from '../state/store';
+import { onSettingChange } from './actions';
+import { CHOP } from './chop';
+import { $, $$, CH_LABEL, esc, fmtBytes, fmtSec } from './dom';
+import { Knob } from './knob';
+import { PLAY } from './play';
+import { RACK } from './rack';
+
+export const KNOBS = new Map<string, Knob>();
+
+export function estimateExport(smp: Sample): { bytes: number; sec: number; exact: boolean } {
+  if (smp.analysis && smp.analysis.hash === hashOf(smp)) return { bytes: smp.analysis.bytes, sec: smp.analysis.sec * (smp.settings.workshop.speedHack ? 2 : 1), exact: true };
+  const s = smp.settings, w = s.workshop, tr = effectiveTrim(smp), sr = smp.buffer.sampleRate;
+  const rate = s.fx.pitch.on ? semisToRate(s.fx.pitch.semis) : 1;
+  const sec = (tr.e - tr.s) / sr / rate + (s.fx.space.on ? (tailSeconds(s) - 0.06) * 0.6 : 0);
+  let frames = Math.ceil(sec * w.rate);
+  if (w.speedHack) frames = Math.ceil(frames / 2);
+  return { bytes: frames * outChannels(s) * 2 + 44, sec, exact: false };
+}
+
+export const UI = {
+  statusTimer: 0 as ReturnType<typeof setTimeout> | 0,
+
+  build(): void {
+    // Rack
+    const rack = $('#rack');
+    for (const m of RACK) {
+      const el = document.createElement('div');
+      el.className = 'mod'; el.dataset.mod = m.id;
+      el.innerHTML = `<div class="mod-head"><span class="mod-n">${m.n}</span><span class="mod-name">${m.name}</span>
+        <button class="byp" data-path="fx.${m.id}.on" title="Modul an / Bypass"><span class="led"></span><span class="byp-t">BYP</span></button></div>
+        <div class="mod-sub">${m.sub}</div><div class="knobs"></div>`;
+      const box = el.querySelector('.knobs')!;
+      for (const k of m.knobs) {
+        const path = `fx.${m.id}.${k.k}`;
+        const def = (INIT_SETTINGS.fx[m.id] as unknown as Record<string, number>)[k.k];
+        const kn = new Knob({ ...k, def, path, onChange: v => onSettingChange(path, v, true) });
+        KNOBS.set(path, kn); box.appendChild(kn.el);
+      }
+      rack.appendChild(el);
+    }
+    // Threshold-Knob
+    const thr = new Knob({
+      label: 'THRESHOLD', min: -80, max: -20, step: 1, def: INIT_SETTINGS.workshop.thresholdDb, main: true, fmt: v => v.toFixed(0) + ' DB',
+      path: 'workshop.thresholdDb', onChange: v => onSettingChange('workshop.thresholdDb', v, true),
+    });
+    KNOBS.set('workshop.thresholdDb', thr); $('#knThr').appendChild(thr.el);
+    // Presets (Tasten 1–9, 0 = 10)
+    $('#presets').innerHTML = PRESETS.map((p, i) => {
+      const key = i < 9 ? String(i + 1) : i === 9 ? '0' : '';
+      return `<button class="pad" data-preset="${i}" title="${esc(p.name)}${key ? ` (Taste ${key})` : ''}"><span class="pad-n">${String(i + 1).padStart(2, '0')}</span><span class="pad-name">${esc(p.name)}</span><span class="pad-tag">${p.tag}</span></button>`;
+    }).join('');
+    // Speicher-Segmente (1 Segment = 1 MB)
+    $('#memBar').innerHTML = '<span></span>'.repeat(64);
+
+    bus.status = (m, k, h) => this.status(m, k, h);
+    bus.onTransport = () => this.onTransport();
+    bus.syncControls = () => this.syncControls();
+    bus.onAudioInit = ctx => {
+      const wk = workletsReady(ctx) ? ' · WORKLET' : workletsEnabled() ? '' : ' · NATIV';
+      $('#tagCtx').textContent = 'AUDIO ' + (ctx.sampleRate / 1000).toFixed(1) + ' KHZ' + wk;
+    };
+  },
+
+  syncControls(): void {
+    const s = holder().settings;
+    for (const [p, k] of KNOBS) k.set(getPath(s, p));
+    $$('[data-path]').forEach(el => {
+      const p = el.dataset.path!, v = getPath(s, p);
+      if (el.classList.contains('seg')) el.querySelectorAll<HTMLElement>('button').forEach(b => b.classList.toggle('on', String(v) === b.dataset.value));
+      else el.classList.toggle('on', !!v);
+      if (el.classList.contains('byp')) el.querySelector('.byp-t')!.textContent = v ? 'ON' : 'BYP';
+    });
+    $$('.mod').forEach(m => m.classList.toggle('on', !!(s.fx as unknown as Record<string, { on: boolean }>)[m.dataset.mod!].on));
+    const hint = $('#hackHint');
+    hint.classList.toggle('hot', s.workshop.speedHack);
+    hint.textContent = s.workshop.speedHack ? '▲ AUF K.O. II −12 PITCH EINSTELLEN · VORSCHAU KLINGT WIE AUF DEM GERÄT' : 'RENDERT MIT DOPPELTER GESCHWINDIGKEIT (+12 HT) → HALBER SPEICHER.';
+    $('#tagRate').textContent = (s.workshop.rate / 1000).toFixed(s.workshop.rate === 46875 ? 3 : 1) + ' KHZ';
+    bus.dirty = true;
+  },
+
+  refresh(): void {
+    bus.dirty = false;
+    const smp = current(), h = holder();
+    // Presets
+    $$('.pad').forEach(p => { const i = +p.dataset.preset!; p.classList.toggle('act', h.preset === i); p.classList.toggle('dirty', h.preset === i && h.presetDirty); });
+    // Liste
+    $('#sCount').textContent = String(STATE.samples.length).padStart(2, '0');
+    $('#dropzone').style.display = STATE.samples.length ? 'none' : '';
+    $('#list').innerHTML = STATE.samples.map((s, i) => {
+      const est = estimateExport(s);
+      return `<div class="row${s.id === STATE.selectedId ? ' sel' : ''}" data-id="${s.id}">
+        <span class="row-n">${String(i + 1).padStart(2, '0')}</span>
+        <div class="row-main"><div class="row-name">${esc(s.name)}</div>
+        <div class="row-meta">${fmtSec(est.sec)} · ${CH_LABEL[s.settings.workshop.channel]}${s.settings.workshop.speedHack ? ' · 2×' : ''} · ${est.exact ? '' : '≈'}${fmtBytes(est.bytes)}${s.preset != null ? ' · P' + (s.preset + 1) : ''}</div></div>
+        <button class="row-del" data-del="${s.id}" title="Entfernen" aria-label="Entfernen">×</button></div>`;
+    }).join('');
+    // Speicher
+    let total = 0;
+    for (const s of STATE.samples) total += estimateExport(s).bytes;
+    const mb = total / 1048576, over = total > KO.MEMORY_BYTES;
+    const bar = $('#memBar'); bar.classList.toggle('over', over);
+    bar.querySelectorAll('span').forEach((el, i) => { const lit = mb > i + 0.02; el.className = lit ? (i >= 56 ? 'warn' : 'lit') : ''; });
+    const mt = $('#memTxt'); mt.classList.toggle('over', over);
+    mt.textContent = `${mb.toFixed(mb < 10 ? 2 : 1)} / 64 MB · ${Math.round(total / KO.MEMORY_BYTES * 100)} %`;
+    // Display-Kopf
+    if (!smp) {
+      $('#dName').innerHTML = '<span class="dim">KEIN SAMPLE GELADEN</span>';
+      $('#dChips').innerHTML = this.chip('MODUS', STATE.ab === 'A' ? 'A · ORIGINAL' : 'B · BEARBEITET');
+    } else {
+      const w = smp.settings.workshop, tr = effectiveTrim(smp), est = estimateExport(smp), sr = smp.buffer.sampleRate, a = smp.analysis;
+      $('#dName').textContent = smp.name;
+      $('#dChips').innerHTML =
+        this.chip('LEN', fmtSec((tr.e - tr.s) / sr), '', `ORIGINAL ${fmtSec(smp.buffer.duration)}`) +
+        this.chip('OUT', fmtSec(est.sec)) +
+        this.chip('CH', CH_LABEL[w.channel]) +
+        this.chip('', (w.rate / 1000).toFixed(w.rate === 46875 ? 3 : 1) + ' KHZ') +
+        (w.speedHack ? this.chip('', '2× → −12', 'hot') : '') +
+        (a && a.hash === hashOf(smp)
+          ? (a.clip ? this.chip('', 'CLIP ' + gainToDb(a.peak).toFixed(1) + ' DB', 'warn') : this.chip('PEAK', gainToDb(a.peak).toFixed(1) + ' DB'))
+          : this.chip('PEAK', '…')) +
+        this.chip('', STATE.ab === 'A' ? 'A · ORIGINAL' : 'B · BEARBEITET', STATE.ab === 'A' ? 'hot' : '') +
+        `<span class="chip" id="posChip">POS <b>${fmtSec(ENGINE.playing ? ENGINE.position() : 0)}</b></span>`;
+    }
+    const busy = STATE.busy;
+    ($('#btnExport') as HTMLButtonElement).disabled = !smp || busy;
+    ($('#btnZip') as HTMLButtonElement).disabled = !STATE.samples.length || busy;
+    ($('#btnApplyAll') as HTMLButtonElement).disabled = STATE.samples.length < 2 || busy;
+    ($('#btnSaveCur') as HTMLButtonElement).disabled = !smp || busy;
+    ($('#btnSaveAll') as HTMLButtonElement).disabled = !STATE.samples.length || busy;
+    if (STATE.tab === 'chop') CHOP.refreshUI();
+    PLAY.refreshPads();
+    bus.waveDirty = true;
+  },
+
+  chip(k: string, v: string, cls = '', title = ''): string {
+    return `<span class="chip ${cls}"${title ? ` title="${esc(title)}"` : ''}>${k ? k + ' ' : ''}<b>${esc(v)}</b></span>`;
+  },
+
+  onTransport(): void {
+    const p = ENGINE.playing;
+    $('#btnPlay').classList.toggle('playing', p);
+    $('#playIco').textContent = p ? '■' : '▶';
+    $('#playLbl').textContent = p ? 'STOP' : 'PLAY';
+    $('#btnLoop').classList.toggle('on', STATE.loop);
+    $('#abA').classList.toggle('act', STATE.ab === 'A'); $('#abB').classList.toggle('act', STATE.ab === 'B');
+    $('#btnAB').classList.toggle('a-mode', STATE.ab === 'A');
+    bus.dirty = true;
+  },
+
+  status(msg: string, kind: StatusKind = 'ok', hold = 3200): void {
+    const el = $('#dStatus');
+    el.textContent = msg; el.className = 'd-status ' + kind;
+    if (this.statusTimer) clearTimeout(this.statusTimer);
+    if (hold) this.statusTimer = setTimeout(() => { el.textContent = 'BEREIT'; el.className = 'd-status'; }, hold);
+  },
+};

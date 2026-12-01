@@ -1,0 +1,69 @@
+/* =====================================================================
+   MIC-STUDIO (Tab 4) – gleiche Design-Sprache: graues Gehäuse, schwarzes Hybrid-Display, Signal-Orange
+   Touch: Canvas & Panels pan-y (Seite scrollt), nur Knob-Kreise/Tasten blockieren Gesten.
+   ===================================================================== */
+.mic-top{display:grid;grid-template-columns:minmax(220px,1.3fr) auto auto minmax(260px,1.4fr);gap:12px 16px;align-items:end;margin-bottom:14px}
+.mic-top .knob .k-lbl{margin-bottom:2px}
+.sel{appearance:none;-webkit-appearance:none;width:100%;min-height:48px;border:none;border-radius:9px;background:var(--mid);box-shadow:0 3px 0 var(--mid-d);
+  font-family:inherit;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--ink);padding:0 40px 0 12px;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);
+  background-position:calc(100% - 20px) 21px,calc(100% - 14px) 21px;background-size:6px 6px;background-repeat:no-repeat;cursor:pointer}
+.sel:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.mic-dev .hint{min-height:13px}
+.key.mic-on{background:var(--orange);color:#fff;box-shadow:0 3px 0 var(--orange-d)}
+.mic-modes button{min-height:48px;font-size:11.5px}
+
+/* --- Schwarzes Mic-Display --- */
+.mic-disp{background:var(--disp);border-radius:14px;padding:12px 14px;color:var(--lcd);box-shadow:0 0 0 6px #D0D0C9;margin:6px 0 16px}
+.mic-meter{display:grid;grid-template-columns:auto minmax(0,1fr) 74px;gap:10px;align-items:center}
+.mm-lbl{font-size:10px;color:var(--lcd2);letter-spacing:.12em}
+.mic-bar{grid-template-columns:repeat(48,minmax(0,1fr))!important;height:16px!important}
+.mic-bar span.hot{background:var(--orange)}
+.mm-db{font-size:11.5px;font-weight:700;text-align:right;white-space:nowrap}
+.mm-db.clip{color:var(--orange)}
+.mic-stage{position:relative;margin-top:10px;height:clamp(170px,28vh,260px);border:1px solid #262626;border-radius:6px;overflow:hidden}
+#micCanvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.mic-ro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.mic-ro .big{font-size:clamp(54px,11vw,104px);font-weight:800;line-height:1;letter-spacing:.02em}
+.mic-ro .big sub{font-size:.36em;vertical-align:baseline;margin-left:4px;color:var(--lcd2)}
+.mic-ro .sub{font-size:12px;color:var(--lcd2);margin-top:8px;letter-spacing:.12em}
+.mic-ro .sub b{color:var(--lcd)}
+.mic-ro.in-tune .big{color:var(--orange)}
+.mic-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:10.5px;color:var(--lcd2);letter-spacing:.08em}
+.mic-foot b{color:var(--lcd)}
+.mic-foot .hot{color:var(--orange)}
+
+/* --- Modus-Panels --- */
+.mpanel{display:none}
+body.mic-rec .mpanel[data-m="rec"],body.mic-tuner .mpanel[data-m="tuner"],body.mic-hum .mpanel[data-m="hum"]{display:block}
+.mrow{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.mrow + .mrow{margin-top:12px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 14px;margin-bottom:12px}
+.mgrid .f-lbl{margin:0 0 6px}
+.key.mrec{min-width:200px;min-height:72px;font-size:15px;background:var(--anth);color:#fff;box-shadow:0 3px 0 var(--anth-d);flex:1 1 220px}
+.key.mrec .dot{width:14px;height:14px;border-radius:50%;background:var(--orange)}
+.key.mrec.on{background:var(--orange)}
+.key.mrec.on .dot{background:#fff;animation:blink .8s steps(2,start) infinite}
+.key.mrec.count{background:#fff;color:var(--orange)}
+.mrow .key{flex:1 1 180px}
+.key-result{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:72px;border:1.5px dashed var(--line);border-radius:10px;padding:10px 12px;flex:2 1 320px}
+.key-result .kr-name{font-size:22px;font-weight:800;letter-spacing:.06em}
+.key-result .kr-meta{font-size:10px;color:var(--ink2);line-height:1.4}
+.key-result.found{border-color:var(--orange);border-style:solid}
+.key-result.found .kr-name{color:var(--orange)}
+.pc-hist{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;align-items:end;height:36px;flex:1 1 200px;min-width:160px}
+.pc-hist span{background:var(--mid-d);border-radius:2px 2px 0 0;min-height:2px;position:relative}
+.pc-hist span.root{background:var(--orange)}
+.pc-hist-l{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;font-size:8px;color:var(--ink2);text-align:center;flex:1 1 200px;min-width:160px}
+.hum-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.hum-tools .pseg{flex:0 1 auto}
+.hum-tools .key{min-height:44px}
+.hum-act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.hum-act .key{min-height:56px}
+
+@media (max-width:1100px){ .mic-top{grid-template-columns:minmax(0,1fr) auto auto} .mic-modes{grid-column:1/-1} }
+@media (max-width:600px){
+  .mic-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .mic-dev{grid-column:1/-1}
+  .hum-act{grid-template-columns:minmax(0,1fr)}
+  .mic-meter{grid-template-columns:auto minmax(0,1fr) 62px}
+}

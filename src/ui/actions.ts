@@ -1,0 +1,176 @@
+/* =====================================================================
+   AKTIONEN – Einstellungen, Sample-Verwaltung, Import, Export, Presets, Tabs
+   ===================================================================== */
+import JSZip from 'jszip';
+import { ENGINE } from '../audio/engine';
+import { LIVE } from '../audio/live';
+import { ANALYSIS, dropRenderCache, getRender } from '../audio/render';
+import { downloadBlob, encodeWav, exportName } from '../audio/wav';
+import { PRESETS, applyPreset } from '../presets';
+import { bus, status } from '../state/bus';
+import { clone, setPath } from '../state/settings';
+import { STATE, addSample, current, holder, type Holder, type Sample, type Tab } from '../state/store';
+import { UI } from './app';
+import { CHOP } from './chop';
+import { $$, fmtBytes } from './dom';
+import { MARKS } from './wave';
+import { MICUI } from './mic';
+import { PLAY } from './play';
+
+/* ---------- Einstellungen ändern ---------- */
+export function onSettingChange(path: string, value: unknown, fromKnob = false): void {
+  const h = holder();
+  setPath(h.settings, path, value);
+  if (h.preset != null) h.presetDirty = true;
+  LIVE.onSetting(path, value); // Live-Bus (Pads/Keys/Slices/Melodie) folgt dem Rack
+  const smp = current();
+  if (smp) {
+    const p = path.split('.');
+    if (p[0] === 'fx') {
+      if (p[2] === 'on') ENGINE.rebuildSoon(15);
+      else if ((h.settings.fx as unknown as Record<string, { on: boolean }>)[p[1]].on) ENGINE.liveSet(path, value as number);
+    } else ENGINE.rebuildSoon(path === 'workshop.thresholdDb' ? 150 : 15);
+    ANALYSIS.run(smp);
+  }
+  if (!fromKnob) UI.syncControls();
+  bus.dirty = true;
+}
+
+/* ---------- Samples ---------- */
+export function selectSample(id: number): void {
+  if (STATE.selectedId === id) return;
+  const wasPlaying = ENGINE.playing;
+  if (wasPlaying) ENGINE.stop();
+  STATE.selectedId = id;
+  UI.syncControls();
+  LIVE.rebuildSoon(30);
+  const smp = current();
+  if (smp && STATE.tab === 'chop') CHOP.ensure(smp);
+  if (smp) { ANALYSIS.run(smp, 60); if (wasPlaying) ENGINE.play(0); }
+}
+
+export function removeSample(id: number): void {
+  const i = STATE.samples.findIndex(s => s.id === id);
+  if (i < 0) return;
+  if (ENGINE.smpId === id) ENGINE.stop();
+  const wasSel = STATE.selectedId === id;
+  const [removed] = STATE.samples.splice(i, 1);
+  dropRenderCache(id);
+  if (wasSel) {
+    const nx = STATE.samples[Math.min(i, STATE.samples.length - 1)];
+    STATE.selectedId = null;
+    if (nx) selectSample(nx.id);
+    else { // letzte Einstellungen bleiben als Vorlage für den nächsten Import erhalten
+      STATE.template = { settings: clone(removed.settings), preset: removed.preset, presetDirty: removed.presetDirty };
+      UI.syncControls();
+    }
+  }
+  bus.dirty = true;
+}
+
+/** Neues Sample aus einer Aufnahme (Resampling, Mikrofon, Melodie) hinzufügen */
+export function addRecorded(name: string, buffer: AudioBuffer, from: Holder): Sample {
+  const smp = addSample(name, buffer, from);
+  if (!current()) selectSample(smp.id);
+  bus.dirty = true;
+  return smp;
+}
+
+const AUDIO_EXT = /\.(wav|wave|mp3|ogg|oga|opus|flac|m4a|mp4|aac|aif|aiff|webm)$/i;
+export async function importFiles(fileList: FileList | File[]): Promise<void> {
+  const files = [...fileList].filter(f => AUDIO_EXT.test(f.name) || (f.type || '').startsWith('audio/'));
+  if (!files.length) { status('KEINE AUDIODATEIEN ERKANNT', 'err'); return; }
+  const ctx = ENGINE.init();
+  const h = holder(), from: Holder = { settings: clone(h.settings), preset: h.preset, presetDirty: h.presetDirty };
+  let first: Sample | null = null;
+  const fails: string[] = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    status(`DECODE ${i + 1}/${files.length} · ${f.name}`, 'busy', 0);
+    try {
+      const ab = await f.arrayBuffer();
+      const buf = await ctx.decodeAudioData(ab);
+      const smp = addSample(f.name.replace(/\.[^.]+$/, ''), buf, from);
+      if (!first) first = smp;
+      bus.dirty = true;
+    } catch (e) { console.warn(e); fails.push(f.name); }
+  }
+  if (first && !current()) selectSample(first.id);
+  else if (first) UI.syncControls();
+  if (fails.length) status(`${files.length - fails.length} GELADEN · ${fails.length} FEHLER: ${fails.join(', ')}`, 'err', 7000);
+  else status(`${files.length} SAMPLE${files.length > 1 ? 'S' : ''} GELADEN`, 'ok');
+}
+
+/* ---------- Export ---------- */
+export function setBusy(b: boolean): void { STATE.busy = b; bus.dirty = true; }
+
+export async function exportCurrent(): Promise<void> {
+  const smp = current();
+  if (!smp || STATE.busy) return;
+  setBusy(true); status('RENDER …', 'busy', 0);
+  try {
+    const r = await getRender(smp);
+    const blob = encodeWav(r.channels, r.sampleRate);
+    downloadBlob(blob, exportName(smp));
+    status(`EXPORT OK · ${exportName(smp)} · ${fmtBytes(blob.size)}${smp.settings.workshop.speedHack ? ' · AUF K.O. II −12 PITCH' : ''}`, 'ok', 6000);
+  } catch (e) { console.error(e); status('EXPORT-FEHLER: ' + ((e as Error).message || e), 'err', 8000); }
+  finally { setBusy(false); }
+}
+
+export async function exportBatch(): Promise<void> {
+  if (!STATE.samples.length || STATE.busy) return;
+  setBusy(true);
+  const files: { name: string; blob: Blob }[] = [], used = new Set<string>(), n = STATE.samples.length;
+  try {
+    for (let i = 0; i < n; i++) {
+      const smp = STATE.samples[i];
+      status(`RENDER ${i + 1}/${n} · ${smp.name}`, 'busy', 0);
+      const r = await getRender(smp);
+      files.push({ name: exportName(smp, used), blob: encodeWav(r.channels, r.sampleRate) });
+      bus.dirty = true;
+      await new Promise(res => setTimeout(res, 0));
+    }
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const zip = new JSZip(), folder = zip.folder('KO-LAB')!;
+    files.forEach(f => folder.file(f.name, f.blob));
+    const z = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, m => status(`ZIP ${m.percent.toFixed(0)} %`, 'busy', 0));
+    downloadBlob(z, `KO-LAB_${n}-SAMPLES_${stamp}.zip`);
+    status(`BATCH OK · ${n} WAVS · ${fmtBytes(z.size)}`, 'ok', 6000);
+  } catch (e) { console.error(e); status('BATCH-FEHLER: ' + ((e as Error).message || e), 'err', 8000); }
+  finally { setBusy(false); }
+}
+
+export function applyToAll(): void {
+  const smp = current();
+  if (!smp || STATE.samples.length < 2) return;
+  for (const s of STATE.samples) if (s !== smp) { s.settings = clone(smp.settings); s.preset = smp.preset; s.presetDirty = smp.presetDirty; }
+  status(`SETTINGS AUF ${STATE.samples.length - 1} WEITERE SAMPLES ANGEWENDET`, 'ok');
+  bus.dirty = true;
+}
+
+/* ---------- Presets ---------- */
+export function selectPreset(i: number): void {
+  if (!PRESETS[i]) return;
+  const h = holder();
+  applyPreset(h, i);
+  UI.syncControls();
+  LIVE.rebuildSoon(20);
+  const smp = current();
+  if (smp) { ENGINE.rebuildSoon(10); ANALYSIS.run(smp, 120); }
+  status(`PRESET ${String(i + 1).padStart(2, '0')} · ${PRESETS[i].name.toUpperCase()}`, 'ok', 2200);
+}
+
+/* ---------- Tabs ---------- */
+export function setTab(t: Tab): void {
+  if (STATE.tab === t) return;
+  if (STATE.tab === 'play') PLAY.allOff();
+  if (STATE.tab === 'mic') MICUI.leave();
+  STATE.tab = t;
+  document.body.classList.remove('tab-prep', 'tab-chop', 'tab-play', 'tab-mic');
+  document.body.classList.add('tab-' + t);
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  const smp = current();
+  if (t === 'chop' && smp) CHOP.ensure(smp);
+  if (t === 'mic') MICUI.enter();
+  MARKS.sig = ''; bus.waveDirty = true; bus.dirty = true;
+}

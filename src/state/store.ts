@@ -1,0 +1,76 @@
+/* =====================================================================
+   STORE – zentraler App-State + Sample-Verwaltung
+   ===================================================================== */
+import { INIT_SETTINGS, clone, type Settings } from './settings';
+
+export interface Range { s: number; e: number; silent?: boolean }
+
+export interface Analysis {
+  hash: string;
+  normGain: number;
+  peak: number;
+  frames: number;
+  ch: number;
+  bytes: number;
+  clip: boolean;
+  sec: number;
+}
+
+export type ChopMode = 'auto' | 'grid' | 'lazy';
+export interface ChopState { mode: ChopMode; sens: number; grid: number; markers: number[] | null; snap: boolean; sel: number }
+
+export type RegionBuffer = AudioBuffer & { _pk?: number };
+
+export interface Sample {
+  id: number;
+  name: string;
+  buffer: AudioBuffer;
+  settings: Settings;
+  preset: number | null;
+  presetDirty: boolean;
+  manualTrim: Range | null;
+  analysis: Analysis | null;
+  chop?: ChopState;
+  /* interne Caches */
+  _prep?: { key: string; buf: AudioBuffer };
+  _at?: { thr: number; r: Range };
+  _rc?: Map<string, RegionBuffer>;
+  _lg?: { k: string; g: number };
+  _anTok?: number;
+}
+
+/** Halter der aktiven Einstellungen (Sample oder Vorlage, solange nichts geladen ist) */
+export interface Holder { settings: Settings; preset: number | null; presetDirty: boolean }
+
+export type Tab = 'prep' | 'chop' | 'play' | 'mic';
+
+export const STATE = {
+  samples: [] as Sample[],
+  selectedId: null as number | null,
+  template: { settings: clone(INIT_SETTINGS), preset: null, presetDirty: false } as Holder,
+  loop: true,
+  ab: 'B' as 'A' | 'B',
+  tab: 'prep' as Tab,
+  nextId: 1,
+  busy: false,
+};
+
+export const current = (): Sample | null => STATE.samples.find(s => s.id === STATE.selectedId) || null;
+export const holder = (): Holder => current() || STATE.template;
+
+export function addSample(name: string, buffer: AudioBuffer, from: Holder): Sample {
+  const smp: Sample = {
+    id: STATE.nextId++, name, buffer, settings: clone(from.settings), preset: from.preset, presetDirty: from.presetDirty,
+    manualTrim: null, analysis: null,
+  };
+  STATE.samples.push(smp);
+  return smp;
+}
+
+/** Nächste freie Nummer für automatisch benannte Samples, z. B. `Synth_Rec_03` */
+export function nextNumbered(prefix: string): number {
+  let num = 1;
+  const re = new RegExp('^' + prefix + '_(\\d+)$');
+  STATE.samples.forEach(x => { const m = re.exec(x.name); if (m) num = Math.max(num, +m[1] + 1); });
+  return num;
+}

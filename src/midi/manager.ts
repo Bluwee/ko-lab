@@ -1,0 +1,86 @@
+/* =====================================================================
+   WebMIDI-MANAGER – Geräteerkennung, Treiber-Zuordnung, Hot-Plug
+   ===================================================================== */
+import { DRIVERS } from './drivers';
+import type { MidiDriver, MidiDriverContext, MidiEvent } from './types';
+
+export interface MidiPort {
+  input: MIDIInput;
+  output: MIDIOutput | null;
+  driver: MidiDriver;
+  ctx: MidiDriverContext;
+}
+
+export type MidiState = 'off' | 'na' | 'denied' | 'ready';
+
+export class MidiManager {
+  access: MIDIAccess | null = null;
+  ports: MidiPort[] = [];
+  state: MidiState = 'off';
+  /** App-Ereignisse (Pads, Noten, CC) */
+  onEvent: (e: MidiEvent, port: MidiPort) => void = () => { /* von UI gesetzt */ };
+  onChange: () => void = () => { /* von UI gesetzt */ };
+
+  get supported(): boolean { return typeof navigator !== 'undefined' && typeof navigator.requestMIDIAccess === 'function'; }
+
+  /** Zugriff anfordern; `sysex` nur für künftige Treiber (K.O. II) nötig */
+  async connect(sysex = DRIVERS.some(d => d.needsSysex)): Promise<MidiState> {
+    if (!this.supported) { this.state = 'na'; this.onChange(); return this.state; }
+    if (this.access) { this.bind(); return this.state; }
+    try {
+      this.access = await navigator.requestMIDIAccess({ sysex });
+      this.access.onstatechange = () => this.bind();
+      this.state = 'ready';
+      this.bind();
+    } catch {
+      this.access = null;
+      this.state = 'denied';
+      this.onChange();
+    }
+    return this.state;
+  }
+
+  private findOutput(input: MIDIInput): MIDIOutput | null {
+    if (!this.access) return null;
+    const outs = [...this.access.outputs.values()].filter(o => o.state !== 'disconnected');
+    return outs.find(o => o.name === input.name && o.manufacturer === input.manufacturer) || outs.find(o => o.name === input.name) || null;
+  }
+
+  private bind(): void {
+    if (!this.access) return;
+    for (const p of this.ports) { p.input.onmidimessage = null; p.driver.detach?.(p.ctx); }
+    const inputs = [...this.access.inputs.values()].filter(i => i.state !== 'disconnected');
+    this.ports = inputs.map(input => {
+      const driver = DRIVERS.find(d => d.match(input))!;
+      const output = this.findOutput(input);
+      const port = { input, output, driver } as MidiPort;
+      port.ctx = { output, emit: e => this.onEvent(e, port) };
+      input.onmidimessage = (e: MIDIMessageEvent) => {
+        const data = e.data;
+        if (!data || !data.length) return;
+        if (data[0] === 0xF0) { driver.onSysex?.(data, port.ctx); return; }
+        driver.onMessage(data, port.ctx);
+      };
+      driver.attach?.(port.ctx);
+      return port;
+    });
+    this.onChange();
+  }
+
+  /** LED-Feedback an alle Controller, die es unterstützen */
+  lightPad(index: number, on: boolean): void {
+    for (const p of this.ports) p.driver.lightPad?.(index, on, p.ctx);
+  }
+
+  label(): { text: string; live: boolean } {
+    switch (this.state) {
+      case 'na': return { text: 'N/A', live: false };
+      case 'denied': case 'off': return { text: 'OFF', live: false };
+    }
+    if (!this.ports.length) return { text: 'KEIN GERÄT', live: false };
+    const p = this.ports[0], name = (p.input.name || p.driver.label).toUpperCase().slice(0, 22);
+    return { text: name + (this.ports.length > 1 ? ` +${this.ports.length - 1}` : ''), live: true };
+  }
+}
+
+export const MIDI = new MidiManager();

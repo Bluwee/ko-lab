@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E8E8E3">
+<meta name="description" content="KO-LAB – Sample-Werkstatt, FX-Rack, Chopper, Pads und Mikrofon-Studio für den EP-133 K.O. II. Läuft komplett lokal im Browser, auch offline.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="KO-LAB">
+<title>KO-LAB — Sample-Werkstatt &amp; FX-Rack für EP-133 K.O. II</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body class="tab-prep mic-rec">
+<div class="app" id="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><i></i>KO-LAB</div>
+      <div class="brand-sub">SAMPLE-WERKSTATT &amp; FX-RACK<br>COMPANION FÜR EP-133 K.O. II</div>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Ansicht">
+      <button class="tab on" data-tab="prep"><span class="led"></span>PREP &amp; FX</button>
+      <button class="tab" data-tab="chop"><span class="led"></span>CHOP</button>
+      <button class="tab" data-tab="play"><span class="led"></span>PLAY</button>
+      <button class="tab" data-tab="mic"><span class="led"></span>MIC</button>
+    </nav>
+    <div class="top-meta">
+      <span class="tag">16-BIT PCM</span>
+      <span class="tag" id="tagRate">46.875 KHZ</span>
+      <span class="tag" id="tagCtx">AUDIO: STANDBY</span>
+    </div>
+  </header>
+
+  <!-- ===== SCHWARZES TOP-DISPLAY ===== -->
+  <section class="display" aria-label="Display">
+    <div class="d-head">
+      <div class="d-name" id="dName"><span class="dim">KEIN SAMPLE GELADEN</span></div>
+      <div class="d-chips" id="dChips"></div>
+      <span class="chip warn rec-chip" id="recChip">● REC <b id="recTime">0.0 S</b></span>
+      <button class="chip midi" id="btnMidi" title="WebMIDI verbinden">MIDI: <b id="midiLbl">OFF</b></button>
+    </div>
+    <div class="d-main">
+      <div class="wave-wrap"><canvas id="wave" aria-label="Waveform mit Trim-Linien"></canvas><div class="marks" id="marks"></div></div>
+      <div class="meter-wrap"><canvas id="meter" aria-label="Pegelmeter"></canvas><div class="meter-lbl"><span>L</span><span>R</span></div></div>
+    </div>
+    <div class="d-foot">
+      <div class="mem">
+        <div class="mem-lbl">K.O. II SPEICHER</div>
+        <div class="mem-bar" id="memBar"></div>
+        <div class="mem-txt" id="memTxt">0.0 / 64 MB</div>
+      </div>
+      <div class="d-status" id="dStatus">BEREIT</div>
+    </div>
+  </section>
+
+  <!-- ===== TRANSPORT + PRESETS ===== -->
+  <section class="transport">
+    <div class="tp-keys">
+      <button class="key big dark" id="btnPlay" title="Play / Stop (Leertaste)"><span class="ico" id="playIco">▶</span><span id="playLbl">PLAY</span></button>
+      <button class="key big" id="btnLoop" title="Loop (L)"><span class="led"></span>LOOP</button>
+      <button class="key big ab" id="btnAB" title="A/B-Vergleich: Original vs. Bearbeitet (B)">
+        <span id="abA">A</span><span class="sep">/</span><span id="abB" class="act">B</span>
+      </button>
+    </div>
+    <div class="presets" id="presets"></div>
+  </section>
+
+  <main class="main">
+    <aside class="left">
+
+      <!-- SAMPLES -->
+      <section class="panel">
+        <div class="p-head"><span class="p-id">A</span>SAMPLES <span class="count" id="sCount">00</span>
+          <div class="p-r">
+            <button class="key sm" id="btnDemo" title="Demo-Loop erzeugen">DEMO</button>
+            <button class="key sm dark" id="btnImport">+ IMPORT</button>
+          </div>
+        </div>
+        <div class="list" id="list"></div>
+        <div class="dropzone" id="dropzone">
+          <b>+ DATEIEN WÄHLEN ODER HIER ABLEGEN</b>
+          WAV · MP3 · OGG · FLAC · M4A — MEHRFACHAUSWAHL
+        </div>
+      </section>
+
+      <!-- WERKSTATT -->
+      <section class="panel">
+        <div class="p-head"><span class="p-id">B</span>WERKSTATT</div>
+        <div class="ws-grid">
+          <div id="knThr"></div>
+          <div class="ws-toggles">
+            <button class="tg" data-path="workshop.autoTrim"><span class="led"></span>AUTO-TRIM</button>
+            <button class="tg" data-path="workshop.fades"><span class="led"></span>FADES 3 MS</button>
+            <button class="tg" data-path="workshop.normalize"><span class="led"></span>NORM −0.3 DB</button>
+            <button class="tg" data-path="workshop.limiter"><span class="led"></span>LIMITER</button>
+          </div>
+        </div>
+        <div class="f-lbl">KANAL-MODUS</div>
+        <div class="seg c5" data-path="workshop.channel">
+          <button data-value="stereo">STEREO</button>
+          <button data-value="mono">MONO<small>L+R</small></button>
+          <button data-value="left">NUR<small>LINKS</small></button>
+          <button data-value="right">NUR<small>RECHTS</small></button>
+          <button data-value="bassmono">BASS<small>MONO</small></button>
+        </div>
+        <div class="f-lbl">EXPORT-SAMPLERATE</div>
+        <div class="seg c2" data-path="workshop.rate" data-num="1">
+          <button data-value="46875">46.875 KHZ<small>K.O. II NATIV</small></button>
+          <button data-value="44100">44.1 KHZ<small>STANDARD / DAW</small></button>
+        </div>
+        <button class="tg wide" data-path="workshop.speedHack"><span class="led"></span>2× SPEED-HACK · −50 % SPEICHER</button>
+        <div class="hint" id="hackHint">RENDERT MIT DOPPELTER GESCHWINDIGKEIT (+12 HT).</div>
+      </section>
+
+      <!-- EXPORT -->
+      <section class="panel">
+        <div class="p-head"><span class="p-id">C</span>EXPORT</div>
+        <div class="ex-grid">
+          <button class="key wide orange" id="btnExport">EXPORT .WAV — AKTUELLES SAMPLE</button>
+          <button class="key wide dark" id="btnZip">BATCH-EXPORT .ZIP — ALLE</button>
+          <button class="key wide" id="btnApplyAll">AKTUELLE SETTINGS AUF ALLE ANWENDEN</button>
+          <button class="key wide folder" id="btnLinkFolder">LINK FOLDER · ORDNER VERKNÜPFEN</button>
+          <div class="ex-split">
+            <button class="key dark" id="btnSaveCur">SAVE TO FOLDER<br>AKTUELL</button>
+            <button class="key dark" id="btnSaveAll">SAVE TO FOLDER<br>ALLE</button>
+          </div>
+          <div class="fine" id="folderInfo">KEIN ORDNER VERKNÜPFT</div>
+          <div class="fine">16-BIT PCM WAV · TPDF-DITHER · VORSCHAU &amp; EXPORT NUTZEN DENSELBEN DSP-GRAPH.<br>TASTEN: LEERTASTE PLAY · L LOOP · B A/B · 1–9 PRESETS · ↑↓ SAMPLE</div>
+        </div>
+      </section>
+    </aside>
+
+    <div class="views">
+    <section class="rack-wrap view" id="viewPrep">
+      <div class="rack-head"><span class="p-id">D</span>FX-RACK <span class="rh-r">SIGNALFLUSS: PITCH → SCULPT → CRUNCH → TAPE → SUB → PUNCH → CHORUS → SPACE</span></div>
+      <div class="rack" id="rack"></div>
+    </section>
+
+    <!-- ===== CHOP ===== -->
+    <section class="view" id="viewChop">
+      <div class="vpanel">
+        <div class="v-head"><span class="p-id">D</span>CHOP · SAMPLE-SLICER <span class="v-name" id="chopName">—</span>
+          <div class="v-r"><button class="tg" id="chopSnap"><span class="led"></span>ZERO-X SNAP</button></div>
+        </div>
+        <div class="chop-ctrl">
+          <div>
+            <div class="f-lbl" style="margin-top:0">SLICE-MODUS</div>
+            <div class="pseg" id="chopModes">
+              <button data-v="auto">AUTO · TRANSIENTEN</button>
+              <button data-v="grid">GRID</button>
+              <button data-v="lazy">LAZY CHOP</button>
+            </div>
+          </div>
+          <div class="chop-mode" id="chopModeBox">
+            <div data-cm="auto" class="cm"><div id="knSens"></div></div>
+            <div data-cm="auto" class="cm hint">ERKENNT ANSCHLÄGE AUTOMATISCH. MEHR EMPFINDLICHKEIT = MEHR CHOPS.</div>
+            <div data-cm="grid" class="cm pseg" id="chopGrid"><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button><button data-v="16">16</button></div>
+            <div data-cm="grid" class="cm hint">GLEICHMÄSSIG AUFTEILEN (INNERHALB DER TRIM-GRENZEN).</div>
+            <button data-cm="lazy" class="cm key dark" id="btnLazyStart">▶ START LAZY</button>
+            <button data-cm="lazy" class="cm key tap" id="btnTap">● TAP</button>
+            <div data-cm="lazy" class="cm hint">START SPIELT DAS SAMPLE AB · IM TAKT „TAP“ ODER LEERTASTE DRÜCKEN = MARKER SETZEN.</div>
+          </div>
+        </div>
+        <div class="slices" id="slices"></div>
+        <div class="chop-foot">
+          <button class="key" id="btnDelMarker">MARKER VOR SLICE LÖSCHEN</button>
+          <button class="key" id="btnClearMarkers">ALLE MARKER LÖSCHEN</button>
+          <button class="key orange" id="btnCommit">SLICES IN LISTE ÜBERNEHMEN</button>
+        </div>
+        <div class="hint" style="margin-top:12px">SLICE ANTIPPEN = VORHÖREN (MIT AKTIVEM FX-RACK) · MARKER ZIEHEN = FEINJUSTIEREN · DOPPELTIPP IN WAVEFORM = MARKER SETZEN · DOPPELTIPP AUF MARKER = LÖSCHEN</div>
+      </div>
+    </section>
+
+    <!-- ===== PLAY ===== -->
+    <section class="view" id="viewPlay">
+      <div class="vpanel">
+        <div class="play-top">
+          <div class="pseg" id="playMode"><button data-v="pads">3×4 PADS</button><button data-v="keys">SMART KEYS</button></div>
+          <button class="key rec" id="btnRec"><span class="dot"></span><span id="recLbl">REC / RESAMPLE</span></button>
+        </div>
+        <div id="padsBox">
+          <div class="pads" id="pads"></div>
+          <div class="pads-opt">
+            <button class="tg" id="btnChoke"><span class="led"></span>CHOKE / CUT-OFF</button>
+            <div class="hint" style="margin:0">PADS = ERSTE 12 SAMPLES DER LISTE · LIVE DURCH DAS FX-RACK · TASTEN 1 2 3 / Q W E / A S D / Z X C · MIDI-NOTEN 36–47</div>
+          </div>
+        </div>
+        <div id="keysBox">
+          <div class="keys-ctrl">
+            <div><div class="f-lbl">SOUND-QUELLE</div><div class="pseg" id="kSrc"><button data-v="sample">SAMPLE</button><button data-v="rhodes">RHODES</button><button data-v="bass">SUB BASS</button><button data-v="pad">DUSTY PAD</button></div></div>
+            <div><div class="f-lbl">OKTAVE</div><div class="oct"><button class="key" id="octDn">−</button><div class="oct-v" id="octV">C4</div><button class="key" id="octUp">+</button></div></div>
+            <div><div class="f-lbl">1-FINGER-JAZZ-CHORDS</div><div class="pseg" id="kChord"><button data-v="single">SINGLE</button><button data-v="maj7">MAJ7</button><button data-v="min7">MIN7</button><button data-v="min9">MIN9</button><button data-v="dom7">DOM7</button></div></div>
+            <div><div class="f-lbl">SKALA</div><div class="pseg" id="kScale"><button data-v="off">OFF</button><button data-v="minor">MINOR</button><button data-v="major">MAJOR</button><button data-v="minpent">MIN PENT</button><button data-v="dorian">DORIAN JAZZ</button></div></div>
+            <div style="grid-column:1/-1"><div class="f-lbl">GRUNDTON</div><div class="pseg roots" id="kRoot"></div></div>
+          </div>
+          <div class="kb" id="kb"><div class="kb-in" id="kbIn"></div></div>
+          <div class="kb-hint">PC-TASTATUR: A W S E D F T G Y H U J K O L P = TÖNE · Z / X = OKTAVE · WISCHEN ÜBER DIE TASTEN = GLISSANDO · MIDI-KEYBOARD SPIELT INKL. CHORD-MODUS</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== MIC · MIKROFON-STUDIO ===== -->
+    <section class="view" id="viewMic">
+      <div class="vpanel">
+        <div class="v-head"><span class="p-id">D</span>MIC · MIKROFON-STUDIO <span class="v-name" id="micDevName">AUS</span>
+          <div class="v-r"><button class="key sm dark" id="micPower"><span class="led"></span><span id="micPowerLbl">MIC AKTIVIEREN</span></button></div>
+        </div>
+        <div class="mic-top">
+          <div class="mic-dev">
+            <div class="f-lbl" style="margin-top:0">EINGANG · INTERN / USB-C / AUDIO-INTERFACE</div>
+            <select class="sel" id="micDevice" aria-label="Mikrofon auswählen"><option value="">STANDARD-MIKROFON</option></select>
+            <div class="hint" id="micHint">KEIN MONITORING ÜBER LAUTSPRECHER (FEEDBACK-SCHUTZ) · KOPFHÖRER EMPFOHLEN</div>
+          </div>
+          <div id="knMicGain"></div>
+          <div id="knMicBpm"></div>
+          <div>
+            <div class="f-lbl" style="margin-top:0">MODUS</div>
+            <div class="pseg mic-modes" id="micModes"><button data-v="rec">DIRECT REC</button><button data-v="tuner">TUNER &amp; KEY</button><button data-v="hum">HUM → SYNTH</button></div>
+          </div>
+        </div>
+
+        <div class="mic-disp" aria-label="Mikrofon-Display">
+          <div class="mic-meter"><span class="mm-lbl">INPUT</span><div class="mem-bar mic-bar" id="micBar"></div><span class="mm-db" id="micDb">−∞ DB</span></div>
+          <div class="mic-stage"><canvas id="micCanvas" aria-label="Mikrofon-Anzeige"></canvas><div class="mic-ro" id="micRo"></div></div>
+          <div class="mic-foot"><span id="micFootL">MIC AUS</span><span id="micFootR"></span></div>
+        </div>
+
+        <!-- Modus 1: DIRECT REC -->
+        <div class="mpanel" data-m="rec">
+          <div class="mrow">
+            <button class="key mrec" id="micRecBtn"><span class="dot"></span><span id="micRecLbl">REC</span></button>
+            <button class="tg" id="micCountIn"><span class="led"></span>4-BEAT COUNT-IN</button>
+            <button class="tg" id="micAutoTrim"><span class="led"></span>AUTO-TRIM</button>
+          </div>
+          <div class="hint">GESANG · GITARRE · PERCUSSION. COUNT-IN-KLICK WIRD NICHT MIT AUFGENOMMEN. NACH DEM STOPPEN: AUTO-TRIM → NEUES SAMPLE IN DER LISTE (MIT DEN AKTUELLEN WERKSTATT- &amp; FX-SETTINGS). TASTE R = REC/STOP.</div>
+        </div>
+
+        <!-- Modus 2: TUNER & KEY -->
+        <div class="mpanel" data-m="tuner">
+          <div class="mrow">
+            <button class="key mrec" id="micKeyScan"><span class="dot"></span><span id="micKeyScanLbl">5 S KEY SCAN</span></button>
+            <div class="key-result" id="micKeyResult">
+              <div><div class="kr-name" id="krName">— TONART —</div><div class="kr-meta" id="krMeta">MELODIE SINGEN ODER AUF DER GITARRE SPIELEN, DANN SCAN STARTEN</div></div>
+              <div style="flex:1 1 200px;min-width:160px"><div class="pc-hist" id="pcHist"></div><div class="pc-hist-l" id="pcHistL"></div></div>
+            </div>
+          </div>
+          <div class="mrow">
+            <button class="key orange" id="micKeyToPlay" disabled>→ TONART INS PLAY-KEYBOARD ÜBERNEHMEN</button>
+            <button class="key" id="micKeyToHum" disabled>→ ALS HUM-SNAP-TONART SETZEN</button>
+          </div>
+          <div class="hint">MONOPHONER YIN-TUNER 70–1100 HZ · ±50 CENT · ORANGE = GESTIMMT (±5 CENT) · A4 = 440 HZ</div>
+        </div>
+
+        <!-- Modus 3: HUM → SYNTH -->
+        <div class="mpanel" data-m="hum">
+          <div class="mgrid">
+            <div><div class="f-lbl">ZIEL-INSTRUMENT (DURCH DAS AKTIVE FX-RACK)</div><div class="pseg" id="humInst"><button data-v="rhodes">RHODES</button><button data-v="bass">SUB BASS</button><button data-v="pad">DUSTY PAD</button><button data-v="sample">SAMPLE</button></div></div>
+            <div><div class="f-lbl">SCALE-SNAP</div><div class="pseg" id="humSnap"><button data-v="off">CHROMATIC</button><button data-v="on">SNAP TO KEY</button></div></div>
+            <div><div class="f-lbl">TONART · <span id="humKeyLbl">C MINOR</span></div><div class="pseg" id="humScale"><button data-v="minor">MINOR</button><button data-v="major">MAJOR</button><button data-v="minpent">MIN PENT</button><button data-v="dorian">DORIAN</button></div></div>
+            <div style="grid-column:1/-1"><div class="f-lbl">GRUNDTON</div><div class="pseg roots" id="humRoot"></div></div>
+          </div>
+          <div class="mrow">
+            <button class="key mrec" id="humRecBtn"><span class="dot"></span><span id="humRecLbl">REC MELODIE</span></button>
+          </div>
+          <div class="hum-tools">
+            <div class="f-lbl" style="margin:0">TIPPEN AUF NOTE:</div>
+            <div class="pseg" id="humTool"><button data-v="del">✕ LÖSCHEN</button><button data-v="up">+1 OKT</button><button data-v="down">−1 OKT</button></div>
+            <div class="oct"><button class="key" id="humOctDn" title="Ganze Melodie −1 Oktave">−</button><div class="oct-v" id="humOctV">OKT ±0</div><button class="key" id="humOctUp" title="Ganze Melodie +1 Oktave">+</button></div>
+            <button class="key" id="humUndo">↶ UNDO</button>
+          </div>
+          <div class="hum-act">
+            <button class="key dark" id="humPlay">▶ PLAY MELODY</button>
+            <button class="key orange" id="humRender">RENDER TO SAMPLES</button>
+            <button class="key" id="humMidi">EXPORT MIDI (.MID)</button>
+          </div>
+          <div class="hint">YIN-ANALYSE NACH DEM STOPPEN · MEDIAN-GLÄTTUNG GEGEN VIBRATO · NOTEN &lt; 80 MS (ATEM) WERDEN VERWORFEN · MIDI = SMF TYPE 0, TEMPO = BPM-REGLER</div>
+        </div>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>KO-LAB V2.0 · VITE + TYPESCRIPT · PWA · LÄUFT KOMPLETT LOKAL IM BROWSER (AUCH OFFLINE)</span>
+    <span>INOFFIZIELLES COMMUNITY-TOOL · NICHT MIT TEENAGE ENGINEERING VERBUNDEN</span>
+  </footer>
+</div>
+
+<div class="drop" id="drop"><div>SAMPLES ABLEGEN<small>WAV · MP3 · OGG · FLAC · M4A</small></div></div>
+<input type="file" id="fileIn" multiple accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff" hidden>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "KO-LAB · Sample-Werkstatt für EP-133 K.O. II",
+  "short_name": "KO-LAB",
+  "description": "Sample-Werkstatt, FX-Rack, Chopper, Pads und Mikrofon-Studio für den EP-133 K.O. II – läuft komplett lokal, auch offline.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#E8E8E3",
+  "theme_color": "#E8E8E3",
+  "categories": ["music", "productivity", "utilities"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
