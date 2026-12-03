@@ -31,6 +31,8 @@ export interface Sample {
   manualTrim: Range | null;
   analysis: Analysis | null;
   chop?: ChopState;
+  /** nahtloser Loop (Sequencer-Bounce): Export exakt auf Loop-Länge, Ausklang wird an den Anfang gefaltet */
+  loop?: boolean;
   /* interne Caches */
   _prep?: { key: string; buf: AudioBuffer };
   _at?: { thr: number; r: Range };

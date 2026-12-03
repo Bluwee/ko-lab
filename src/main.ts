@@ -12,6 +12,7 @@ import { bindEvents, bindMidi } from './ui/events';
 import { FOLDER } from './ui/folder';
 import { MICUI } from './ui/mic';
 import { PLAY } from './ui/play';
+import { SEQUI } from './ui/seq';
 import { WAVE } from './ui/wave';
 import { fmtSec } from './ui/dom';
 import { registerServiceWorker } from './pwa';
@@ -27,12 +28,14 @@ function frame(): void {
   if (bus.waveDirty) { bus.waveDirty = false; WAVE.draw(); }
   WAVE.drawMeter();
   if (STATE.tab === 'mic') MICUI.frame();
+  SEQUI.frame(); // Playhead-Queue auch in anderen Tabs abbauen (Sequencer läuft tab-übergreifend)
   requestAnimationFrame(frame);
 }
 
 UI.build();
 CHOP.buildUI();
 PLAY.build();
+SEQUI.build();
 MICUI.build();
 bindEvents();
 bindMidi();

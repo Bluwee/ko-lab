@@ -85,9 +85,10 @@ export const WAVE = {
     if (!smp) {
       g.fillStyle = '#FF4D00'; g.textAlign = 'center';
       g.font = `700 ${Math.round(14 * dpr)}px ${MONO_FONT}`;
-      g.fillText('SAMPLES HIER ABLEGEN · TIPPEN ZUM IMPORTIEREN', W / 2, mid - 18 * dpr);
+      const y0 = Math.min(mid - 18 * dpr, H * 0.2); // Platz für die Starter-Kit-Tasten im unteren Display-Bereich
+      g.fillText('NOCH KEINE SAMPLES · 1 KLICK ZUM ERSTEN BEAT', W / 2, y0);
       g.fillStyle = '#7A7A74'; g.font = `${Math.round(10.5 * dpr)}px ${MONO_FONT}`;
-      g.fillText('ODER „DEMO“ FÜR EINEN TEST-LOOP · ODER IM MIC-TAB AUFNEHMEN', W / 2, mid + 6 * dpr);
+      g.fillText('STARTER KIT LADEN · DATEIEN ABLEGEN · „DEMO“ · ODER IM MIC-TAB AUFNEHMEN', W / 2, y0 + 24 * dpr);
       g.textAlign = 'left';
       MARKS.render();
       return;

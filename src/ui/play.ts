@@ -23,7 +23,7 @@ const KEYLABEL: Record<string, string> = {};
 [...PAD_CODES, ...Object.keys(KEY_CODES)].forEach(c => { KEYLABEL[c] = c.replace('Key', '').replace('Digit', '').replace('Semicolon', ';').replace('Quote', "'"); });
 
 export type KeySource = 'sample' | SynthType;
-export interface PlayState { mode: 'pads' | 'keys'; src: KeySource; oct: number; root: number; scale: ScaleId; chord: ChordId; choke: boolean }
+export interface PlayState { mode: 'pads' | 'keys' | 'seq'; src: KeySource; oct: number; root: number; scale: ScaleId; chord: ChordId; choke: boolean }
 
 interface Held { notes: number[]; voices: LiveVoice[] }
 
@@ -127,6 +127,7 @@ export const PLAY = {
     markSeg('#playMode', st.mode); markSeg('#kSrc', st.src); markSeg('#kChord', st.chord); markSeg('#kScale', st.scale); markSeg('#kRoot', st.root);
     $('#padsBox').style.display = st.mode === 'pads' ? '' : 'none';
     $('#keysBox').style.display = st.mode === 'keys' ? '' : 'none';
+    $('#seqBox').style.display = st.mode === 'seq' ? '' : 'none';
     $('#btnChoke').classList.toggle('on', st.choke);
     $('#octV').textContent = 'C' + st.oct + (st.src === 'bass' ? ' (−2 OKT)' : '');
     const base = this.base(), sc = st.scale === 'off' ? null : SCALES[st.scale];

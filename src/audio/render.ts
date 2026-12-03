@@ -38,14 +38,18 @@ export async function renderSample(smp: Sample): Promise<RenderResult> {
   g.dispose();
   let data: Float32Array[] = [];
   for (let c = 0; c < ch; c++) data.push(rendered.getChannelData(c));
+  if (smp.loop) { // Loop-Samples: Länge exakt halten, Ausklang (z. B. Hall aus dem Rack) an den Anfang falten
+    const lf = Math.max(1, Math.min(length, Math.round(playDur * R)));
+    data = data.map(d => { const o = d.slice(0, lf); for (let i = lf; i < d.length; i++) o[i % lf] += d[i]; return o; });
+  }
 
   let peak = 0;
   for (const d of data) for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
   const normGain = ws.normalize && peak > 1e-6 ? dbToGain(KO.NORM_TARGET_DB) / peak : 1;
   if (normGain !== 1) for (const d of data) for (let i = 0; i < d.length; i++) d[i] *= normGain;
 
-  let end = length;
-  if (ws.autoTrim) {
+  let end = data[0].length;
+  if (ws.autoTrim && !smp.loop) {
     const thr = dbToGain(ws.thresholdDb), minEnd = Math.min(length, Math.ceil(playDur * R));
     let i = length - 1;
     scan: for (; i >= minEnd; i--) for (const d of data) if (Math.abs(d[i]) > thr) break scan;

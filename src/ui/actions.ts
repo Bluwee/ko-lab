@@ -5,6 +5,7 @@ import JSZip from 'jszip';
 import { ENGINE } from '../audio/engine';
 import { LIVE } from '../audio/live';
 import { ANALYSIS, dropRenderCache, getRender } from '../audio/render';
+import { renderStarterKit } from '../audio/starterKit';
 import { downloadBlob, encodeWav, exportName } from '../audio/wav';
 import { PRESETS, applyPreset } from '../presets';
 import { bus, status } from '../state/bus';
@@ -99,6 +100,28 @@ export async function importFiles(fileList: FileList | File[]): Promise<void> {
   else if (first) UI.syncControls();
   if (fails.length) status(`${files.length - fails.length} GELADEN · ${fails.length} FEHLER: ${fails.join(', ')}`, 'err', 7000);
   else status(`${files.length} SAMPLE${files.length > 1 ? 'S' : ''} GELADEN`, 'ok');
+}
+
+/** 1-Klick-Starter-Kit: 6 prozedurale One-Shots wie normale Uploads in die Liste (gleiche Vorlage wie Importe) */
+export async function loadStarterKit(): Promise<void> {
+  if (STATE.busy) return;
+  const ctx = ENGINE.init();
+  if (ctx.state !== 'running') void ctx.resume();
+  setBusy(true); status('STARTER KIT WIRD ERZEUGT …', 'busy', 0);
+  try {
+    const kit = await renderStarterKit(ctx.sampleRate);
+    const h = holder(), from: Holder = { settings: clone(h.settings), preset: h.preset, presetDirty: h.presetDirty };
+    // Kit-Quellen sind Mono → als Mono exportieren (halber Speicher auf dem K.O. II, klanglich identisch)
+    if (from.settings.workshop.channel === 'stereo') from.settings.workshop.channel = 'mono';
+    const at = STATE.samples.length;
+    let first: Sample | null = null;
+    for (const k of kit) { const smp = addSample(k.name, k.buffer, from); if (!first) first = smp; }
+    if (first && !current()) selectSample(first.id); else UI.syncControls();
+    status(at === 0
+      ? 'STARTER KIT GELADEN · 6 SAMPLES · PLAY → SEQ FÜR DEN ERSTEN BEAT'
+      : `STARTER KIT ANGEHÄNGT (PLATZ ${at + 1}–${at + kit.length}) · SEQ & PADS NUTZEN DIE ERSTEN SAMPLES DER LISTE`, 'ok', 6000);
+  } catch (e) { console.error(e); status('STARTER-KIT-FEHLER: ' + ((e as Error).message || e), 'err', 7000); }
+  finally { setBusy(false); }
 }
 
 /* ---------- Export ---------- */

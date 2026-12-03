@@ -7,7 +7,7 @@ import { MIDI } from '../midi/manager';
 import { status } from '../state/bus';
 import { getPath } from '../state/settings';
 import { STATE, addSample, current, holder, type Tab } from '../state/store';
-import { applyToAll, exportBatch, exportCurrent, importFiles, onSettingChange, removeSample, selectPreset, selectSample, setTab } from './actions';
+import { applyToAll, exportBatch, exportCurrent, importFiles, loadStarterKit, onSettingChange, removeSample, selectPreset, selectSample, setTab } from './actions';
 import { UI } from './app';
 import { CHOP } from './chop';
 import { $ } from './dom';
@@ -15,6 +15,7 @@ import { FOLDER } from './folder';
 import { releaseActiveKnob } from './knob';
 import { MICUI } from './mic';
 import { KEY_CODES, PAD_CODES, PLAY } from './play';
+import { SEQUI } from './seq';
 import { clamp } from '../audio/util';
 
 function midiLabel(): void {
@@ -29,10 +30,11 @@ export function bindMidi(): void {
     switch (e.type) {
       case 'pad': PLAY.hitPad(e.index, e.velocity); PLAY.flashPad(e.index); break;
       case 'noteon':
-        if (PLAY.st.mode === 'pads') { const i = ((e.note - 36) % 12 + 12) % 12; PLAY.hitPad(i, e.velocity); PLAY.flashPad(i); }
+        // PADS & SEQ: Noten triggern die 12 Pads (Fingerdrumming zum laufenden Beat)
+        if (PLAY.st.mode !== 'keys') { const i = ((e.note - 36) % 12 + 12) % 12; PLAY.hitPad(i, e.velocity); PLAY.flashPad(i); }
         else PLAY.noteOn('m' + e.note, e.note, 0.3 + 0.7 * e.velocity);
         break;
-      case 'noteoff': if (PLAY.st.mode !== 'pads') PLAY.noteOff('m' + e.note); break;
+      case 'noteoff': if (PLAY.st.mode === 'keys') PLAY.noteOff('m' + e.note); break;
       case 'cc': break; // vorbereitet: CC → Knob-Mapping (MIDI-Learn)
     }
   };
@@ -55,7 +57,10 @@ export function bindEvents(): void {
   });
   const fileIn = $<HTMLInputElement>('#fileIn');
   $('#btnImport').addEventListener('click', () => fileIn.click());
-  $('#dropzone').addEventListener('click', () => fileIn.click());
+  $('#dropzone').addEventListener('click', e => { if (!(e.target as Element).closest('#btnKitEmpty')) fileIn.click(); });
+  // 1-Klick-Starter-Kit (leere Liste, Display und kompakt im Listenkopf)
+  ['#btnKitEmpty', '#btnKitDisp', '#btnKit'].forEach(id => $(id).addEventListener('click', e => { e.stopPropagation(); void loadStarterKit(); }));
+  $('#btnPickDisp').addEventListener('click', e => { e.stopPropagation(); fileIn.click(); });
   fileIn.addEventListener('change', () => { if (fileIn.files) void importFiles(fileIn.files); fileIn.value = ''; });
   $('#btnDemo').addEventListener('click', () => {
     const ctx = ENGINE.init();
@@ -107,7 +112,7 @@ export function bindEvents(): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const onKnob = !!(tgt.closest && tgt.closest('.knob'));
     if (STATE.tab === 'play' && !onKnob && e.code !== 'Space') {
-      if (PLAY.st.mode === 'pads') {
+      if (PLAY.st.mode !== 'keys') { // PADS & SEQ
         const i = PAD_CODES.indexOf(e.code);
         if (i >= 0) { e.preventDefault(); if (!e.repeat) { PLAY.hitPad(i, 1); PLAY.flashPad(i); } return; }
       } else {
@@ -126,6 +131,7 @@ export function bindEvents(): void {
       (document.activeElement as HTMLElement | null)?.blur?.();
       const smp = current();
       if (STATE.tab === 'chop' && smp && smp.chop && smp.chop.mode === 'lazy' && ENGINE.playing) { if (!e.repeat) CHOP.tap(); }
+      else if (STATE.tab === 'play' && PLAY.st.mode === 'seq') { if (!e.repeat) SEQUI.toggle(); }
       else $('#btnPlay').click();
     }
     else if (e.key === 'l' || e.key === 'L') $('#btnLoop').click();

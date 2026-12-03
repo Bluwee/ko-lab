@@ -1,6 +1,7 @@
 # KO-LAB – Projektleitfaden
 
-Sample-Werkstatt, FX-Rack, Chopper, Pads/Keys und Mikrofon-Studio für den **Teenage Engineering EP-133 K.O. II**.
+Sample-Werkstatt, FX-Rack, Chopper, Pads/Keys, 16-Step-Sequencer und Mikrofon-Studio für den **Teenage Engineering EP-133 K.O. II**.
+Beim ersten Öffnen sofort spielbar: 1-Klick-Starter-Kit (6 prozedurale Samples) + Groove-Patterns im SEQ.
 Vite + TypeScript, installierbare PWA (Android-Tablets), läuft komplett lokal im Browser – auch offline.
 Live: https://bluwee.github.io/ko-lab/ · Referenz der alten Single-File-Version: `archive/legacy_r2.html` (nicht im Build).
 
@@ -22,15 +23,15 @@ Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*.
 
 | Ordner | Inhalt |
 |---|---|
-| `state/` | `settings.ts` (Datenmodell Werkstatt + FX, `INIT_SETTINGS`), `store.ts` (`STATE`, Samples, `current()`/`holder()`), `music.ts` (Skalen, Akkorde, Scale-Snap), `bus.ts` (entkoppelt Audio/MIC/MIDI von der UI: `dirty`, `status()`, `onTransport()`) |
-| `audio/` | `graph.ts` **Shared DSP Graph**, `engine.ts` (Vorschau, A/B, Loop, Meter), `live.ts` (Live-FX-Bus für Pads/Keys/Slices/Melodien), `render.ts` (Offline-Export + Hintergrund-Analyse), `prepare.ts` (Auto-Trim, Zero-Crossing, Region-Puffer, `trimRecording`), `synths.ts` (Rhodes, Sub Bass, Dusty Pad), `wav.ts` (16-Bit-PCM + TPDF-Dither), `capture.ts` (Recorder-Abgriff), `procedural.ts` (Hall-IR, Crackle-Puffer, 2×-Dezimation), `demo.ts` |
+| `state/` | `settings.ts` (Datenmodell Werkstatt + FX, `INIT_SETTINGS`), `store.ts` (`STATE`, Samples, `current()`/`holder()`, `Sample.loop` für nahtlose Loops), `music.ts` (Skalen, Akkorde, Scale-Snap), `bus.ts` (entkoppelt Audio/MIC/MIDI von der UI: `dirty`, `status()`, `onTransport()`) |
+| `audio/` | `graph.ts` **Shared DSP Graph**, `engine.ts` (Vorschau, A/B, Loop, Meter), `live.ts` (Live-FX-Bus für Pads/Keys/Slices/Melodien), `render.ts` (Offline-Export + Hintergrund-Analyse), `prepare.ts` (Auto-Trim, Zero-Crossing, Region-Puffer, `trimRecording`), `synths.ts` (Rhodes, Sub Bass, Dusty Pad), `wav.ts` (16-Bit-PCM + TPDF-Dither), `capture.ts` (Recorder-Abgriff), `procedural.ts` (Hall-IR, Crackle-Puffer, 2×-Dezimation), `demo.ts`, `starterKit.ts` (6 One-Shots per `OfflineAudioContext`), `sequencer.ts` (16-Step-Lookahead-Scheduler, Swing, Grooves, Offline-Bounce) |
 | `audio/worklets/` | `crusher.worklet.ts` (Bits + Sample-Rate-Reduktion), `tape.worklet.ts` (ADAA-Sättigung + Vinyl-Crackle), `recorder.worklet.ts`, `loader.ts` (lädt in jeden Live-/Offline-Kontext, Fallback) |
 | `presets/` | 9 klassische + 3 Hip-Hop/Soul-Presets (`J Dilla Swing Warmth`, `Lo-Fi Tape Loop`, `Crisp Vinyl Snare`) |
 | `midi/` | `manager.ts` (WebMIDI, Hot-Plug), `drivers.ts` (Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks) |
 | `mic/` | `input.ts` (Geräteauswahl, Gain, kein Monitoring), `yin.ts` (Pitch 70–1100 Hz), `keyfinder.ts` (Krumhansl-Schmuckler), `hum.ts` (Offline-Melodie-Extraktion), `melody.ts` (Live-Player + Offline-Render), `smf.ts` (SMF Type 0) |
-| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC), `mic.ts` (MIC-Tab), `folder.ts`, `styles.css`, `mic.css` |
+| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `folder.ts`, `styles.css`, `mic.css` |
 
-Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur wenn `bus.dirty`), Waveform, Meter und den MIC-Tab.
+Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur wenn `bus.dirty`), Waveform, Meter, den MIC-Tab und den SEQ-Playhead (`SEQUI.frame()` läuft immer, damit die Playhead-Queue auch in anderen Tabs abgebaut wird).
 
 ## Shared-DSP-Regel (wichtigste Regel)
 
@@ -41,7 +42,8 @@ Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur
 - Neue Effekte: Parameter in `state/settings.ts` → Knob in `ui/rack.ts` → Knoten + `setters[...]` in `graph.ts`. Gibt ein Setter `false` zurück, baut die Engine den Graph neu.
 - Worklets werden **pro Kontext** über `loadWorklets(ctx)` geladen (auch Offline!). Fallback-Pfad (`?worklets=off` zum Testen): WaveShaper-Bits, Rate-Crunch als Sample & Hold im Quellpuffer (`crunchRateFor`), Crackle-Puffer. Cache-Keys (`prepKey`, `settingsHash`) enthalten den Worklet-Status.
 - Worklet-Knoten bekommen beim `dispose()` eine `'dispose'`-Nachricht → `process()` gibt `false` zurück (sonst laufen sie ewig weiter).
-- Aufnahmen, die das FX-Rack bereits enthalten (Resampling, Hum-Render), bekommen neutrale `INIT_SETTINGS` (nur Samplerate/Speed-Hack übernehmen) → kein doppeltes Processing.
+- Aufnahmen, die das FX-Rack bereits enthalten (Resampling, Hum-Render, SEQ-Bounce), bekommen neutrale `INIT_SETTINGS` (nur Samplerate/Speed-Hack übernehmen) → kein doppeltes Processing.
+- Offline-Renders von Live-Bus-Material (Hum-Render, SEQ-Bounce) bauen den Live-Bus exakt nach: Eingang `0.85` → `buildProcessingGraph(..., { input })` → Sicherheits-Limiter (−2 dB, 16:1).
 
 ## Design-System (K.O.-II / Dieter Rams)
 
@@ -54,9 +56,20 @@ Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur
 
 - `touch-action: pan-y` (bzw. `pan-y pinch-zoom`) auf `html`, `body`, `.app` und allen Canvases (`#wave`, `#micCanvas`) → die Seite scrollt immer.
 - `touch-action: none` **ausschließlich** auf: Knob-Kreisen (`.knob svg`), aktiven Slice-/Trim-Markern (`.mk`), einzelnen Pads (`.kpad`) und dem Keyboard (`.kb`, `.pk`).
+- SEQ-Raster: Steps, `M`- und `VOL`-Tasten sind normale Buttons mit `touch-action: manipulation` (Klick = Toggle) → vertikales Scrollen startet überall im Raster.
 - Canvas-Interaktion nur per Tap-Erkennung (pointerdown/up mit < 12 px Bewegung), nie per Drag.
 - Drags immer mit `setPointerCapture` + Aufräumen in `pointerup`, `pointercancel` **und** `lostpointercapture`; nie zwei aktive Knobs.
 - Mausrad auf Knobs nur, wenn fokussiert. Kein `100vh`+`overflow:hidden`, `padding-bottom` am `body` → kein Scroll-Trap am unteren Rand.
+
+## Starter-Kit & Sequencer
+
+- **Starter-Kit** (`audio/starterKit.ts`): `01_BoomBap_Kick`, `02_Dusty_Snare`, `03_Closed_Hat`, `04_Open_Hat`, `05_Rhodes_Min9` (nutzt `SYNTH.rhodes` + `CHORDS.min9`), `06_Warm_Sub`. Deterministisches Rauschen (`mulberry32`), Mono, −1 dBFS, Stille hinten weg, 3-ms-End-Fade. `loadStarterKit()` (`ui/actions.ts`) fügt sie wie Uploads mit der aktiven Vorlage hinzu (Kanal-Modus → Mono). Die Reihenfolge entspricht den SEQ-Spuren 1–6 – nicht ändern, ohne die `GROOVES` anzupassen.
+- **Timing-Regel:** Der Sequencer triggert nie direkt aus einem Timer. `Sequencer.tick()` läuft alle 25 ms und plant alle Steps im Vorausfenster (120 ms, bei verstecktem Tab 1,2 s) über `LIVE.playBuffer({ when })` auf `audioContext.currentTime`. BPM-Änderungen greifen ab dem nächsten Step.
+- **Swing:** `swingOffset()` verschiebt jede gerade 16tel (Index 1, 3, …) um `(swing − 0.5) · 2 · 16tel` (50 % = gerade, 66,7 % = Triole, max. 70 %).
+- Pro Spur monophon (vorheriger Hit wird per `releaseAt(t)` sample-genau ausgeblendet); Closed Hat würgt Open Hat ab, wenn beide Spuren Hats sind (`chokeTarget`).
+- Der Sequencer hält den Live-Bus mit `LIVE.hold('seq')` am Leben und läuft tab-übergreifend weiter (FX im PREP-Tab live drehbar). Live-FX = `holder().settings` (Rack des ausgewählten Samples).
+- **Bounce** (`bounceLoop`): exakt n Takte; Ausklang über das Loop-Ende wird auf den Anfang gefaltet → nahtlos. Das Ergebnis bekommt `Sample.loop = true`, `autoTrim`/`fades` aus; `renderSample` hält Loop-Samples beim Export exakt auf Loop-Länge (Ausklang des Racks wird ebenfalls gefaltet, kein Tail-Trim).
+- Pattern, Takte und gewählter Groove werden in `localStorage` (`kolab.seq`) gespeichert.
 
 ## MIC-Studio
 
@@ -69,7 +82,8 @@ Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur
 1. **Nächster Meilenstein: echte K.O.-II-Anbindung über USB-C SysEx** – neuer Treiber `src/midi/ko2Sysex.ts` (implementiert `MidiDriver` mit `needsSysex: true`, `match()` auf den EP-133-Port, `onSysex()`/Handshake), in `DRIVERS` (`midi/drivers.ts`) **vor** `genericDriver` eintragen. Ziel: Samples direkt in Slots übertragen, Speicherstand vom Gerät lesen (64-MB-Balken mit echten Daten), Projekt-Backup.
 2. MIDI-Learn: CC → Knob-Mapping (Event `cc` ist bereits im Manager vorhanden).
 3. Persistenz der Sample-Liste (IndexedDB/OPFS), Projekt-Export.
-4. Hum → Quantisierung auf das BPM-Raster, Swing.
+4. Hum → Quantisierung auf das SEQ-BPM-Raster inkl. Swing (`swingOffset` aus `audio/sequencer.ts` wiederverwenden).
+5. SEQ: mehr als 6 Spuren/Pattern-Ketten, Step-Velocity per MIDI, Launchpad-LEDs als Step-Anzeige.
 
 ## Konventionen
 

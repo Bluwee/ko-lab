@@ -16,6 +16,7 @@ import { $, $$, CH_LABEL, esc, fmtBytes, fmtSec } from './dom';
 import { Knob } from './knob';
 import { PLAY } from './play';
 import { RACK } from './rack';
+import { SEQUI } from './seq';
 
 export const KNOBS = new Map<string, Knob>();
 
@@ -98,6 +99,8 @@ export const UI = {
     // Liste
     $('#sCount').textContent = String(STATE.samples.length).padStart(2, '0');
     $('#dropzone').style.display = STATE.samples.length ? 'none' : '';
+    $('#dispEmpty').style.display = STATE.samples.length ? 'none' : '';
+    ($('#btnKit') as HTMLButtonElement).disabled = STATE.busy;
     $('#list').innerHTML = STATE.samples.map((s, i) => {
       const est = estimateExport(s);
       return `<div class="row${s.id === STATE.selectedId ? ' sel' : ''}" data-id="${s.id}">
@@ -141,6 +144,7 @@ export const UI = {
     ($('#btnSaveAll') as HTMLButtonElement).disabled = !STATE.samples.length || busy;
     if (STATE.tab === 'chop') CHOP.refreshUI();
     PLAY.refreshPads();
+    SEQUI.refreshNames();
     bus.waveDirty = true;
   },
 

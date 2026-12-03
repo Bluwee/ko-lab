@@ -45,7 +45,8 @@
       <button class="chip midi" id="btnMidi" title="WebMIDI verbinden">MIDI: <b id="midiLbl">OFF</b></button>
     </div>
     <div class="d-main">
-      <div class="wave-wrap"><canvas id="wave" aria-label="Waveform mit Trim-Linien"></canvas><div class="marks" id="marks"></div></div>
+      <div class="wave-wrap"><canvas id="wave" aria-label="Waveform mit Trim-Linien"></canvas><div class="marks" id="marks"></div>
+        <div class="disp-empty" id="dispEmpty"><button class="key orange" id="btnKitDisp">LOAD STARTER KIT</button><button class="key dark" id="btnPickDisp">+ DATEIEN</button></div></div>
       <div class="meter-wrap"><canvas id="meter" aria-label="Pegelmeter"></canvas><div class="meter-lbl"><span>L</span><span>R</span></div></div>
     </div>
     <div class="d-foot">
@@ -78,13 +79,18 @@
         <div class="p-head"><span class="p-id">A</span>SAMPLES <span class="count" id="sCount">00</span>
           <div class="p-r">
             <button class="key sm" id="btnDemo" title="Demo-Loop erzeugen">DEMO</button>
+            <button class="key sm" id="btnKit" title="6 prozedurale Hip-Hop-/Soul-Samples hinzufügen">+ STARTER KIT</button>
             <button class="key sm dark" id="btnImport">+ IMPORT</button>
           </div>
         </div>
         <div class="list" id="list"></div>
         <div class="dropzone" id="dropzone">
-          <b>+ DATEIEN WÄHLEN ODER HIER ABLEGEN</b>
-          WAV · MP3 · OGG · FLAC · M4A — MEHRFACHAUSWAHL
+          <div class="dz-keys">
+            <button class="key orange" id="btnKitEmpty">LOAD STARTER KIT</button>
+            <button class="key dark" id="btnPickEmpty">+ DATEIEN WÄHLEN</button>
+          </div>
+          <b>KICK · SNARE · HATS · RHODES · SUB – SOFORT SPIELBAR</b>
+          ODER WAV · MP3 · OGG · FLAC · M4A HIER ABLEGEN
         </div>
       </section>
 
@@ -180,7 +186,7 @@
     <section class="view" id="viewPlay">
       <div class="vpanel">
         <div class="play-top">
-          <div class="pseg" id="playMode"><button data-v="pads">3×4 PADS</button><button data-v="keys">SMART KEYS</button></div>
+          <div class="pseg" id="playMode"><button data-v="pads">3×4 PADS</button><button data-v="keys">SMART KEYS</button><button data-v="seq">SEQ</button></div>
           <button class="key rec" id="btnRec"><span class="dot"></span><span id="recLbl">REC / RESAMPLE</span></button>
         </div>
         <div id="padsBox">
@@ -200,6 +206,22 @@
           </div>
           <div class="kb" id="kb"><div class="kb-in" id="kbIn"></div></div>
           <div class="kb-hint">PC-TASTATUR: A W S E D F T G Y H U J K O L P = TÖNE · Z / X = OKTAVE · WISCHEN ÜBER DIE TASTEN = GLISSANDO · MIDI-KEYBOARD SPIELT INKL. CHORD-MODUS</div>
+        </div>
+        <div id="seqBox">
+          <div class="seq-ctrl">
+            <button class="key big dark" id="seqPlay"><span class="ico" id="seqIco">▶</span><span id="seqLbl">PLAY</span></button>
+            <div id="knBpm"></div>
+            <div id="knSwing"></div>
+            <div class="seq-grooves"><div class="f-lbl" style="margin-top:0">GROOVES</div><div class="pseg" id="seqGrooves"></div></div>
+            <button class="key" id="seqClear">CLEAR</button>
+          </div>
+          <div class="seq-grid" id="seqGrid"></div>
+          <div class="seq-foot">
+            <div class="pseg" id="seqBars"><button data-v="1">1 TAKT</button><button data-v="2">2 TAKTE</button></div>
+            <button class="key orange" id="seqBounce">BOUNCE LOOP TO SAMPLES</button>
+            <button class="key dark" id="seqKit">LOAD STARTER KIT</button>
+          </div>
+          <div class="hint">SPUREN = ERSTE 6 SAMPLES DER LISTE · STEP ANTIPPEN: AUS → AN → ACCENT · M = MUTE · VOL = SPUR-STUFE · LÄUFT LIVE DURCH DAS FX-RACK (AUCH IM PREP-TAB DREHBAR) · LEERTASTE = PLAY/STOP · PADS PER TASTATUR/MIDI DAZUSPIELEN</div>
         </div>
       </div>
     </section>

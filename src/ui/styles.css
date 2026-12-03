@@ -293,3 +293,55 @@ body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
   .knob svg{width:70px;height:70px}
   .row{min-height:56px}
 }
+
+/* ---------- STARTER KIT (Empty State) ---------- */
+.disp-empty{position:absolute;left:0;right:0;bottom:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px;pointer-events:none}
+.disp-empty .key{pointer-events:auto;min-height:44px}
+.dz-keys{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:6px}
+.dz-keys .key{min-height:48px}
+.p-head{flex-wrap:wrap;row-gap:8px}
+.p-head .p-r{justify-content:flex-end}
+
+/* ---------- SEQ · 16-Step-Sequencer ---------- */
+.seq-ctrl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.seq-ctrl .key.big{min-width:110px}
+#seqPlay.playing{background:var(--orange);box-shadow:0 3px 0 var(--orange-d)}
+.seq-grooves{flex:1 1 320px;min-width:0}
+.seq-grooves .pseg button{min-height:48px;line-height:1.15}
+.seq-grooves .pseg button small{display:block;font-size:8.5px;opacity:.75;font-weight:600}
+.seq-grid{display:flex;flex-direction:column;gap:7px;touch-action:pan-y}
+.seq-row{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr);gap:12px;align-items:center}
+.seq-head{display:flex;align-items:center;gap:6px;min-width:0}
+.st-n{font-size:11px;font-weight:800;color:var(--orange);flex:0 0 auto}
+.st-name{flex:1 1 auto;min-width:0;font-size:11px;font-weight:800;text-transform:none;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seq-row.empty .st-name{color:var(--ink2);font-weight:600}
+.st-m,.st-lv{border:none;border-radius:7px;background:var(--mid);box-shadow:0 2px 0 var(--mid-d);min-height:40px;font-size:10.5px;font-weight:800;touch-action:manipulation}
+.st-m{width:40px;flex:0 0 auto}
+.st-lv{min-width:66px;flex:0 0 auto;background:var(--disp);color:var(--lcd);box-shadow:0 2px 0 #000}
+.st-m.on{background:var(--orange);color:#fff;box-shadow:0 2px 0 var(--orange-d)}
+.seq-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sgrp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.stp{border:none;border-radius:7px;background:var(--mid);box-shadow:0 2px 0 var(--mid-d);min-height:42px;min-width:0;padding:0;position:relative;touch-action:manipulation}
+.stp.beat{background:#BDBDB6}
+.stp.on{background:var(--anth);box-shadow:0 2px 0 var(--anth-d)}
+.stp.acc::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--orange);box-shadow:0 0 6px rgba(255,77,0,.85)}
+.stp.ph{outline:2px solid var(--orange);outline-offset:-2px}
+.stp.on.ph{background:var(--orange)}
+.stp.acc.ph::after{background:#fff;box-shadow:none}
+.seq-row.muted .seq-steps{opacity:.38}
+.seq-row.empty .seq-steps{opacity:.55}
+.seq-leds .seq-head{color:var(--ink2)}
+.seq-leds .st-n{color:var(--ink2);font-size:9.5px}
+.sled{display:flex;align-items:center;justify-content:center;height:18px;border-radius:4px;background:var(--disp);color:#555;font-size:9px;font-weight:800}
+.sled.beat{color:var(--lcd2)}
+.sled.on{background:var(--orange);color:#fff}
+.seq-foot{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin-top:16px}
+.seq-foot .pseg button{min-width:90px;min-height:46px}
+.seq-foot .key{min-height:52px;flex:1 1 220px}
+@media (max-width:760px){
+  .seq-row{grid-template-columns:minmax(0,1fr);gap:5px}
+  .seq-leds .seq-head{display:none}
+  .seq-steps{gap:5px}.sgrp{gap:2px}
+  .stp{min-height:38px;border-radius:5px}
+  .seq-grooves{flex-basis:100%}
+}
