@@ -79,6 +79,11 @@ Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur
 
 ## Roadmap
 
+> **Vor jeder Coding-Runde `docs/BACKLOG.md` lesen.** Dort steht das priorisierte Nutzerfeedback (Praxistest 05.12.2026):
+> P1 Mehrfachauswahl & Massen-Aktionen in der Sample-Liste · P2 eigene Kategorien & Slot-Bereiche · P3 dauerhaftes Sound-Design
+> (ENV, Pan, „Als neues Sample speichern“ + Persistenz) · P4 128 MB & OS-2.5-Sampleraten (26,25 / 32 kHz) · P5 Recherche K.O. II als USB-Audio-Ausgang.
+> Backlog-Punkte haben Vorrang vor den Punkten unten, außer der Nutzer sagt etwas anderes.
+
 1. **Nächster Meilenstein: echte K.O.-II-Anbindung über USB-C SysEx** – neuer Treiber `src/midi/ko2Sysex.ts` (implementiert `MidiDriver` mit `needsSysex: true`, `match()` auf den EP-133-Port, `onSysex()`/Handshake), in `DRIVERS` (`midi/drivers.ts`) **vor** `genericDriver` eintragen. Ziel: Samples direkt in Slots übertragen, Speicherstand vom Gerät lesen (64-MB-Balken mit echten Daten), Projekt-Backup.
 2. MIDI-Learn: CC → Knob-Mapping (Event `cc` ist bereits im Manager vorhanden).
 3. Persistenz der Sample-Liste (IndexedDB/OPFS), Projekt-Export.
