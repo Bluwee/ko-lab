@@ -23,11 +23,15 @@ export class MidiManager {
 
   get supported(): boolean { return typeof navigator !== 'undefined' && typeof navigator.requestMIDIAccess === 'function'; }
 
-  /** Zugriff anfordern; `sysex` nur für künftige Treiber (K.O. II) nötig */
-  async connect(sysex = DRIVERS.some(d => d.needsSysex)): Promise<MidiState> {
+  /**
+   * Zugriff anfordern. `sysex` nur für den K.O.-II-Gerätezugriff (Browser fragt dann
+   * „MIDI-Geräte steuern und neu programmieren“). Pads/Keys/Launchpad brauchen kein SysEx.
+   */
+  async connect(sysex = false): Promise<MidiState> {
     if (!this.supported) { this.state = 'na'; this.onChange(); return this.state; }
-    if (this.access) { this.bind(); return this.state; }
+    if (this.access && (!sysex || this.access.sysexEnabled)) { this.bind(); return this.state; }
     try {
+      if (this.access) this.access.onstatechange = null;
       this.access = await navigator.requestMIDIAccess({ sysex });
       this.access.onstatechange = () => this.bind();
       this.state = 'ready';
@@ -54,7 +58,7 @@ export class MidiManager {
       const driver = DRIVERS.find(d => d.match(input))!;
       const output = this.findOutput(input);
       const port = { input, output, driver } as MidiPort;
-      port.ctx = { output, emit: e => this.onEvent(e, port) };
+      port.ctx = { output, name: input.name || '', sysex: !!this.access?.sysexEnabled, emit: e => this.onEvent(e, port) };
       input.onmidimessage = (e: MIDIMessageEvent) => {
         const data = e.data;
         if (!data || !data.length) return;

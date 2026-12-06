@@ -17,6 +17,8 @@ import { Knob } from './knob';
 import { PLAY } from './play';
 import { RACK } from './rack';
 import { SEQUI } from './seq';
+import { DEVICEUI } from './device';
+import { KO2 } from '../midi/ko2Device';
 
 export const KNOBS = new Map<string, Knob>();
 
@@ -112,11 +114,13 @@ export const UI = {
     // Speicher
     let total = 0;
     for (const s of STATE.samples) total += estimateExport(s).bytes;
-    const mb = total / 1048576, over = total > KO.MEMORY_BYTES;
+    // Kapazität: 128 MB (aktuelle Hardware) oder 64 MB – im K.O.-II-Tab umschaltbar; 64 Segmente
+    const capMb = KO2.capacityMb, capBytes = capMb * 1048576, segMb = capMb / 64;
+    const mb = total / 1048576, over = total > capBytes;
     const bar = $('#memBar'); bar.classList.toggle('over', over);
-    bar.querySelectorAll('span').forEach((el, i) => { const lit = mb > i + 0.02; el.className = lit ? (i >= 56 ? 'warn' : 'lit') : ''; });
+    bar.querySelectorAll('span').forEach((el, i) => { const lit = mb > i * segMb + 0.02 * segMb; el.className = lit ? (i >= 56 ? 'warn' : 'lit') : ''; });
     const mt = $('#memTxt'); mt.classList.toggle('over', over);
-    mt.textContent = `${mb.toFixed(mb < 10 ? 2 : 1)} / 64 MB · ${Math.round(total / KO.MEMORY_BYTES * 100)} %`;
+    mt.textContent = `${mb.toFixed(mb < 10 ? 2 : 1)} / ${capMb} MB · ${Math.round(total / capBytes * 100)} %`;
     // Display-Kopf
     if (!smp) {
       $('#dName').innerHTML = '<span class="dim">KEIN SAMPLE GELADEN</span>';
@@ -144,6 +148,7 @@ export const UI = {
     ($('#btnSaveAll') as HTMLButtonElement).disabled = !STATE.samples.length || busy;
     if (STATE.tab === 'chop') CHOP.refreshUI();
     PLAY.refreshPads();
+    if (STATE.tab === 'ko2') DEVICEUI.refresh();
     SEQUI.refreshNames();
     bus.waveDirty = true;
   },

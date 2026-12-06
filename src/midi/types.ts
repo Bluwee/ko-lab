@@ -14,6 +14,10 @@ export type MidiEvent =
 export interface MidiDriverContext {
   /** Ausgang des gleichen Geräts (für LED-Feedback, SysEx-Handshake …) */
   output: MIDIOutput | null;
+  /** Portname (z. B. „EP-133“) */
+  name: string;
+  /** Wurde SysEx-Zugriff vom Browser erlaubt? */
+  sysex: boolean;
   emit(e: MidiEvent): void;
 }
 

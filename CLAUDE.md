@@ -27,9 +27,9 @@ Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*.
 | `audio/` | `graph.ts` **Shared DSP Graph**, `engine.ts` (Vorschau, A/B, Loop, Meter), `live.ts` (Live-FX-Bus für Pads/Keys/Slices/Melodien), `render.ts` (Offline-Export + Hintergrund-Analyse), `prepare.ts` (Auto-Trim, Zero-Crossing, Region-Puffer, `trimRecording`), `synths.ts` (Rhodes, Sub Bass, Dusty Pad), `wav.ts` (16-Bit-PCM + TPDF-Dither), `capture.ts` (Recorder-Abgriff), `procedural.ts` (Hall-IR, Crackle-Puffer, 2×-Dezimation), `demo.ts`, `starterKit.ts` (6 One-Shots per `OfflineAudioContext`), `sequencer.ts` (16-Step-Lookahead-Scheduler, Swing, Grooves, Offline-Bounce) |
 | `audio/worklets/` | `crusher.worklet.ts` (Bits + Sample-Rate-Reduktion), `tape.worklet.ts` (ADAA-Sättigung + Vinyl-Crackle), `recorder.worklet.ts`, `loader.ts` (lädt in jeden Live-/Offline-Kontext, Fallback) |
 | `presets/` | 9 klassische + 3 Hip-Hop/Soul-Presets (`J Dilla Swing Warmth`, `Lo-Fi Tape Loop`, `Crisp Vinyl Snare`) |
-| `midi/` | `manager.ts` (WebMIDI, Hot-Plug), `drivers.ts` (Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks) |
+| `midi/` | `manager.ts` (WebMIDI, Hot-Plug, SysEx nur auf Anfrage), `drivers.ts` (K.O. II, Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks), `ko2Sysex.ts` (EP-133-SysEx: packed7, Framing, FILE-Client), `ko2Device.ts` (Geräte-Dienst: Slots, Speicher, Upload/Löschen/Vorhören/Zurückholen) |
 | `mic/` | `input.ts` (Geräteauswahl, Gain, kein Monitoring), `yin.ts` (Pitch 70–1100 Hz), `keyfinder.ts` (Krumhansl-Schmuckler), `hum.ts` (Offline-Melodie-Extraktion), `melody.ts` (Live-Player + Offline-Render), `smf.ts` (SMF Type 0) |
-| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `folder.ts`, `styles.css`, `mic.css` |
+| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `folder.ts`, `styles.css`, `mic.css` |
 
 Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur wenn `bus.dirty`), Waveform, Meter, den MIC-Tab und den SEQ-Playhead (`SEQUI.frame()` läuft immer, damit die Playhead-Queue auch in anderen Tabs abgebaut wird).
 
@@ -71,6 +71,20 @@ Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur
 - **Bounce** (`bounceLoop`): exakt n Takte; Ausklang über das Loop-Ende wird auf den Anfang gefaltet → nahtlos. Das Ergebnis bekommt `Sample.loop = true`, `autoTrim`/`fades` aus; `renderSample` hält Loop-Samples beim Export exakt auf Loop-Länge (Ausklang des Racks wird ebenfalls gefaltet, kein Tail-Trim).
 - Pattern, Takte und gewählter Groove werden in `localStorage` (`kolab.seq`) gespeichert.
 
+## K.O. II über USB-C (SysEx)
+
+Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikation **kmorrill/ep-series-sysex** (MIT). Heruntergeladene Referenz-Repos sind nur Lesematerial – nie deren Code ausführen.
+
+- **Nur die Sample-Bibliothek** (`/sounds`, Slots 1–999, fid = Slotnummer). Projekte (fid ≥ 2000) werden von KO-LAB nie gelesen oder geschrieben.
+- **Ein Zugriff zur Zeit:** `Ko2Client.exclusive()` serialisiert alles. Das FILE-Subsystem ist single-threaded; parallele Sitzungen (auch das offizielle Sample-Tool in einem zweiten Tab!) bringen das Gerät in eine Fehlerschleife.
+- **Statusbyte vor packed7** abtrennen; nie über die gemeldete Dateigröße hinaus lesen.
+- **Debug-Frame** (Byte 5 = `0x33`) → `Ko2DebugFrameError`, Zustand `wedged`: keine weiteren Zugriffe, Nutzer muss das Gerät aus-/einschalten und neu verbinden. Kein automatischer Neuversuch.
+- Löschen = `0x06 <fid u16>` (nicht `0x06 0x02`). Upload = PUT (Flags `0x05`) → Seiten → leere EOF-Seite → Metadaten `samplerate/channels/format/name` (Name ≤ 20 ASCII).
+- Upload rendert über `renderSample` (exakt wie der WAV-Export), immer mit 46 875 Hz; PCM 16 Bit Little-Endian interleaved (`toPcm16`, TPDF-Dither).
+- SysEx-Rechte nur über den Knopf im K.O.-II-Tab anfordern (`MIDI.connect(true)`); Pads/Launchpad laufen ohne SysEx.
+- Pad-Noten des K.O. II werden in KO-LAB ignoriert (sonst Doppel-Trigger).
+- Vor jedem Live-Test am Gerät mit einem Simulator testen (fake `requestMIDIAccess` nach Spezifikation).
+
 ## MIC-Studio
 
 - Kein Lautsprecher-Monitoring: Mikrofon → Gain → Analyser/Capture → **stummer Sink** (Gain 0). Count-In-Klicks gehen auf die Lautsprecher, die Aufnahme wird sample-genau ab der „Eins“ geschnitten (`Capture.firstFrame`).
@@ -84,7 +98,7 @@ Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur
 > (ENV, Pan, „Als neues Sample speichern“ + Persistenz) · P4 128 MB & OS-2.5-Sampleraten (26,25 / 32 kHz) · P5 Recherche K.O. II als USB-Audio-Ausgang.
 > Backlog-Punkte haben Vorrang vor den Punkten unten, außer der Nutzer sagt etwas anderes.
 
-1. **Nächster Meilenstein: echte K.O.-II-Anbindung über USB-C SysEx** – neuer Treiber `src/midi/ko2Sysex.ts` (implementiert `MidiDriver` mit `needsSysex: true`, `match()` auf den EP-133-Port, `onSysex()`/Handshake), in `DRIVERS` (`midi/drivers.ts`) **vor** `genericDriver` eintragen. Ziel: Samples direkt in Slots übertragen, Speicherstand vom Gerät lesen (64-MB-Balken mit echten Daten), Projekt-Backup.
+1. ~~K.O.-II-Anbindung über USB-C SysEx~~ **umgesetzt (Runde 4)**: Slots lesen, Upload, Löschen, Umbenennen, Vorhören, Zurückholen, echter Speicherstand. Offen: Live-Test am Gerät auswerten, Projekt-Backup (nur lesend), eigene Kategorien/Slot-Pläne (Backlog P2) auf den Upload-Plan aufsetzen.
 2. MIDI-Learn: CC → Knob-Mapping (Event `cc` ist bereits im Manager vorhanden).
 3. Persistenz der Sample-Liste (IndexedDB/OPFS), Projekt-Export.
 4. Hum → Quantisierung auf das SEQ-BPM-Raster inkl. Swing (`swingOffset` aus `audio/sequencer.ts` wiederverwenden).

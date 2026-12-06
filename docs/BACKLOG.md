@@ -8,6 +8,8 @@ Alles bleibt an `CLAUDE.md` gebunden (Shared-DSP-Regel, Touch-Regeln, Design-Sys
 
 ## P1 · Mehrfachauswahl & Massen-Aktionen in der Sample-Liste
 
+> Stand Runde 4: Im K.O.-II-Tab umgesetzt (Antippen, Shift-Bereich, Strg+A, Entf, Esc; Löschen/Zurückholen/Umbenennen). Für die KO-LAB-Sample-Liste selbst noch offen.
+
 **Problem im Original-Tool:** Samples nur einzeln auswählbar, kein Strg+A, kein Entf, alles einzeln löschen/verschieben.
 
 **Ziel in KO-LAB (`ui/app.ts` Liste, `ui/events.ts`, `ui/actions.ts`):**
@@ -19,6 +21,8 @@ Alles bleibt an `CLAUDE.md` gebunden (Shared-DSP-Regel, Touch-Regeln, Design-Sys
 - Pads/SEQ hängen an der Reihenfolge der Liste → nach Umsortieren `bus.dirty` + Hinweis, welche Pads sich geändert haben.
 
 ## P2 · Eigene Kategorien & frei definierbare Slot-Bereiche
+
+> Stand Runde 4: Direkter Upload auf frei wählbare Slot-Nummern + Gerätebänke im K.O.-II-Tab vorhanden. Eigene Kategorien/Slot-Pläne fehlen noch.
 
 **Problem auf dem Gerät/Original-Tool:** Feste Kategorien mit festen 100er-Blöcken (Kicks, Snares, Cymbals, Perc, Bass, Melodic, Loops, User 1, User 2 …).
 Wer nur 40 Kicks hat, verschenkt 60 Plätze; eigene Kategorien wie „Vocals“ oder „Hi-Hats“ gehen nicht. Neue Aufnahmen landen automatisch in User 1/2.
@@ -43,6 +47,8 @@ Wer nur 40 Kicks hat, verschenkt 60 Plätze; eigene Kategorien wie „Vocals“ 
 - Zusammen mit Roadmap-Punkt „Persistenz der Sample-Liste (IndexedDB/OPFS)“: eigene **Bibliothek**, die über Sessions hinweg bleibt. Ohne Persistenz ist P3 nur halb so viel wert → Persistenz direkt mit umsetzen.
 
 ## P4 · Speicher & Formate an aktuelle Hardware/Firmware anpassen
+
+> Stand Runde 4: Kapazität 64/128 MB umschaltbar (Standard 128 MB) – erledigt. Sampleraten 26,25/32 kHz noch offen.
 
 - **128 MB:** Der Bruder hat die 128-MB-Hardware-Revision. Speicherbalken umschaltbar `64 MB / 128 MB` (Einstellung merken, Standard 128 MB), `KO.MEMORY_BYTES` nicht mehr fest.
 - **OS 2.5 – niedrigere Sampleraten:** Laut Firmware-Update stehen neben 46,875 kHz auch **26,25 kHz und 32 kHz** zur Verfügung, ausdrücklich zum Speichersparen; Mono-Samples bis 40 s. → Export-Samplerate um `32000` und `26250` erweitern, Speicherberechnung entsprechend.

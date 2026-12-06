@@ -1,7 +1,24 @@
 /* =====================================================================
    MIDI-TREIBER: Novation Launchpad + generische Keyboards/Pad-Controller
    ===================================================================== */
+import { KO2 } from './ko2Device';
+import { isKo2Port } from './ko2Sysex';
 import type { MidiDriver } from './types';
+
+/**
+ * Teenage Engineering EP-133 K.O. II über USB-C: Sample-Bibliothek per SysEx (FILE-Protokoll).
+ * Pad-Noten vom Gerät werden bewusst NICHT an KO-LAB weitergereicht (sonst klingt alles doppelt).
+ */
+export const ko2Driver: MidiDriver = {
+  id: 'ko2',
+  label: 'K.O. II',
+  needsSysex: true,
+  match: input => isKo2Port(input.name),
+  attach(ctx) { KO2.attachPort(ctx.output, ctx.name, ctx.sysex); },
+  detach() { KO2.maybeGone(); },
+  onMessage: () => true,
+  onSysex(data) { KO2.handleSysex(data); },
+};
 
 /**
  * Novation Launchpad (Mini MK3, X, Pro MK3, MK2 …)
@@ -53,8 +70,5 @@ export const genericDriver: MidiDriver = {
   },
 };
 
-/**
- * Treiber-Registry in Prioritätsreihenfolge.
- * Nächster Meilenstein: `ko2SysexDriver` aus `./ko2Sysex.ts` hier VOR `genericDriver` eintragen.
- */
-export const DRIVERS: MidiDriver[] = [launchpadDriver, genericDriver];
+/** Treiber-Registry in Prioritätsreihenfolge (K.O. II vor allem anderen, generisch zuletzt) */
+export const DRIVERS: MidiDriver[] = [ko2Driver, launchpadDriver, genericDriver];

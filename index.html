@@ -28,6 +28,7 @@
       <button class="tab" data-tab="chop"><span class="led"></span>CHOP</button>
       <button class="tab" data-tab="play"><span class="led"></span>PLAY</button>
       <button class="tab" data-tab="mic"><span class="led"></span>MIC</button>
+      <button class="tab" data-tab="ko2"><span class="led"></span>K.O. II</button>
     </nav>
     <div class="top-meta">
       <span class="tag">16-BIT PCM</span>
@@ -302,6 +303,59 @@
           </div>
           <div class="hint">YIN-ANALYSE NACH DEM STOPPEN · MEDIAN-GLÄTTUNG GEGEN VIBRATO · NOTEN &lt; 80 MS (ATEM) WERDEN VERWORFEN · MIDI = SMF TYPE 0, TEMPO = BPM-REGLER</div>
         </div>
+      </div>
+    </section>
+
+    <!-- ===== K.O. II · GERÄT (USB-C SysEx) ===== -->
+    <section class="view" id="viewKo2">
+      <div class="vpanel">
+        <div class="v-head"><span class="p-id">E</span>K.O. II · GERÄT <span class="v-name" id="koPort">NICHT VERBUNDEN</span>
+          <div class="v-r">
+            <button class="key sm dark" id="koConnect"><span class="led"></span><span id="koConnectLbl">VERBINDEN</span></button>
+            <button class="key sm" id="koRefresh">AKTUALISIEREN</button>
+          </div>
+        </div>
+        <div class="ko-mem">
+          <div class="mem-lbl">GERÄTESPEICHER</div>
+          <div class="ko-bar" id="koBar"><i class="used"></i><i class="plan"></i></div>
+          <div class="mem-txt" id="koMemTxt">— / 128 MB</div>
+          <div class="pseg" id="koCap"><button data-v="128">128 MB</button><button data-v="64">64 MB</button></div>
+        </div>
+        <div class="ko-prog" id="koProg"><div class="ko-prog-bar"><i id="koProgI"></i></div><span id="koProgT"></span></div>
+        <div class="ko-grid">
+          <div class="ko-col">
+            <div class="f-lbl" style="margin-top:0">1 · AUS KO-LAB AUSWÄHLEN</div>
+            <div class="ko-tools">
+              <button class="key sm" id="koSrcAll">ALLE</button><button class="key sm" id="koSrcNone">KEINE</button>
+              <span class="ko-info" id="koSrcInfo"></span>
+            </div>
+            <div class="ko-list" id="koSrc"></div>
+            <div class="f-lbl">2 · ZIEL AUF DEM K.O. II</div>
+            <div class="pseg ko-banks" id="koTargetBank"></div>
+            <div class="ko-target">
+              <label class="ko-start">START-SLOT <input type="number" id="koStart" min="1" max="999" value="700" inputmode="numeric"></label>
+              <button class="tg on" id="koSkip"><span class="led"></span>BELEGTE SLOTS ÜBERSPRINGEN</button>
+            </div>
+            <div class="ko-plan" id="koPlan"></div>
+            <button class="key orange wide" id="koUpload">AUF DEN K.O. II ÜBERTRAGEN</button>
+          </div>
+          <div class="ko-col">
+            <div class="f-lbl" style="margin-top:0">AUF DEM K.O. II</div>
+            <div class="pseg ko-banks" id="koFilter"></div>
+            <div class="ko-tools">
+              <button class="key sm" id="koAll">ALLE</button><button class="key sm" id="koNone">KEINE</button>
+              <span class="ko-info" id="koSelInfo"></span>
+            </div>
+            <div class="ko-list" id="koSlots"></div>
+            <div class="ko-acts">
+              <button class="key" id="koNames">NAMEN LADEN</button>
+              <button class="key" id="koRename">UMBENENNEN</button>
+              <button class="key" id="koPull">IN KO-LAB HOLEN</button>
+              <button class="key dark" id="koDelete">LÖSCHEN</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint">VOR DEM VERBINDEN DAS OFFIZIELLE SAMPLE-TOOL SCHLIESSEN (NUR EIN PROGRAMM DARF GLEICHZEITIG AUF DEN SPEICHER ZUGREIFEN) · ANTIPPEN = MARKIEREN · SHIFT+KLICK = BEREICH · STRG+A = ALLE · ENTF = LÖSCHEN · ESC = AUSWAHL AUFHEBEN · ▶ SPIELT DAS SAMPLE AM GERÄT · PROJEKTE AUF DEM GERÄT WERDEN NICHT VERÄNDERT</div>
       </div>
     </section>
     </div>

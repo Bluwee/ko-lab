@@ -189,7 +189,7 @@ export function setTab(t: Tab): void {
   if (STATE.tab === 'play') PLAY.allOff();
   if (STATE.tab === 'mic') MICUI.leave();
   STATE.tab = t;
-  document.body.classList.remove('tab-prep', 'tab-chop', 'tab-play', 'tab-mic');
+  document.body.classList.remove('tab-prep', 'tab-chop', 'tab-play', 'tab-mic', 'tab-ko2');
   document.body.classList.add('tab-' + t);
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   const smp = current();

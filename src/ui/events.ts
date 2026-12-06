@@ -16,6 +16,7 @@ import { releaseActiveKnob } from './knob';
 import { MICUI } from './mic';
 import { KEY_CODES, PAD_CODES, PLAY } from './play';
 import { SEQUI } from './seq';
+import { DEVICEUI } from './device';
 import { clamp } from '../audio/util';
 
 function midiLabel(): void {
@@ -109,6 +110,7 @@ export function bindEvents(): void {
   window.addEventListener('keydown', e => {
     const tgt = e.target as Element;
     if (tgt.closest && tgt.closest('input,textarea,select')) return;
+    if (STATE.tab === 'ko2' && DEVICEUI.key(e)) return;   // Strg+A / Entf / Esc für die Geräteliste
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const onKnob = !!(tgt.closest && tgt.closest('.knob'));
     if (STATE.tab === 'play' && !onKnob && e.code !== 'Space') {

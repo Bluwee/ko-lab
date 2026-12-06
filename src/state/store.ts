@@ -44,7 +44,7 @@ export interface Sample {
 /** Halter der aktiven Einstellungen (Sample oder Vorlage, solange nichts geladen ist) */
 export interface Holder { settings: Settings; preset: number | null; presetDirty: boolean }
 
-export type Tab = 'prep' | 'chop' | 'play' | 'mic';
+export type Tab = 'prep' | 'chop' | 'play' | 'mic' | 'ko2';
 
 export const STATE = {
   samples: [] as Sample[],
