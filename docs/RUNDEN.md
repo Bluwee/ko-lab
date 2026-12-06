@@ -1,8 +1,8 @@
 # KO-LAB – Rundenplan (Stand 06.12.2026)
 
 > Für Claude Code. **Eine Runde = ein abgeschlossener, getesteter, gepushter Stand.** Nicht vorgreifen, nicht mischen.
-> Reihenfolge: **Runde 5 → Runde 6 → Runde 7 → Runde 8 → Runde 9.** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
-> Bereits angefangene Arbeit an Ordnern/Kits liegt auf einem eigenen Branch und wird in **Runde 9** fortgesetzt.
+> Reihenfolge: **Runde 5 → Runde 6 → Runde 7 → Runde 8 → Runde 9 → Runde 10.** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
+> Bereits angefangene Arbeit an Ordnern/Kits liegt auf einem eigenen Branch und wird in **Runde 10** fortgesetzt (nach der UX-Runde 9).
 > Ergänzt `docs/BACKLOG.md` (Nutzerfeedback). `CLAUDE.md`-Regeln gelten weiter (Shared DSP, Touch, SysEx).
 
 ## Ablauf jeder Runde
@@ -207,7 +207,7 @@ löschen über X; Backup/Restore von Projekten.
   der Gerätebezeichnung `EP-133 K.O. II`.
 - **Projekte bleiben tabu (Regel aus `CLAUDE.md`):** Pad-Zuweisung in Projekten (Projekt schreiben) gibt es in dieser
   Runde **nicht**. Die Pads des Web-K.O.-II zeigen eine **Slot-Seite** (12 aufeinanderfolgende Slots einer Bank) bzw.
-  das aktive Kit (Runde 9). Projekt-Lesen/-Backup und Pad-Zuweisung = eigene spätere Runde mit Backup-Pflicht.
+  das aktive Kit (Runde 10). Projekt-Lesen/-Backup und Pad-Zuweisung = eigene spätere Runde mit Backup-Pflicht.
 - **Startansicht:** `STATE.tab` startet auf `ko2`; der Tab steht ganz links und heißt `K.O. II`. Die übrigen Tabs
   bleiben unverändert dahinter (PREP & FX · CHOP · PLAY · MIC). Letzter Tab wird nicht gemerkt – Start ist immer K.O. II.
 - **Ohne Gerät sofort spielbar** (Grundsatz aus `CLAUDE.md`): Nicht verbunden → Pads spielen die Samples der
@@ -233,7 +233,7 @@ Container `pan-y`, nur die einzelnen Pads `touch-action: none`.
   Zeile 2 zuletzt gespielter Slot + Name, Zeile 3 Mini-Speicherbalken. Tippen auf das Display = `VERBINDEN`, wenn getrennt.
 - **Gruppentasten A–D:** wählen die Slot-Seite. A = Kicks (1–99), B = Snares (100–199), C = Cymbals (200–299),
   D = frei wählbar (Standard: Wechselbereich 700–799). Innerhalb der Bank blättern `◀ ▶` in 12er-Schritten.
-  Mapping in einer Konstante `FACE_GROUPS`, damit Runde 9 die Gruppe D auf das aktive Kit legen kann.
+  Mapping in einer Konstante `FACE_GROUPS`, damit Runde 10 die Gruppe D auf das aktive Kit legen kann.
 - **12 Pads** (Beschriftung wie am Gerät 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER, darunter Slot-Nummer + gekürzter Name;
   belegte Pads hell, leere Pads gestrichelt):
   - Pad-Quelle **KO-LAB:** spielt das zugeordnete KO-LAB-Sample über `LIVE.playBuffer` (identisch zum Export,
@@ -290,7 +290,7 @@ Hochformat 800 × 1280: keine horizontale Scrollleiste, Seite scrollt vertikal a
   zweites Processing; sichtbare Pads werden im Hintergrund vorgerendert. Verbunden → Quelle springt auf GERÄT, bis der
   Nutzer selbst wählt.
 - Statuszeile der Startseite im Fuß (`#homeStatus`), Top-Display/Transport/Werkstatt sind im Tab K.O. II ausgeblendet.
-- Starter-Kit lädt beim Start, solange die Liste leer ist (bis Runde 9 Persistenz bringt: bei jedem Start).
+- Starter-Kit lädt beim Start, solange die Liste leer ist (bis Runde 10 Persistenz bringt: bei jedem Start).
 - Spiegeln echter Pad-Drücke: `ko2Driver.onMessage` → `KO2.notePressed` (nur Anzeige). Mapping **vermutet**
   (`PAD_NOTE_BASE` 36 + Index); das Display zeigt `PAD AM GERÄT · NOTE n · KANAL k` → bitte am Gerät ablesen und unten
   unter „Messwerte“ eintragen, dann `padForNote` anpassen.
@@ -372,7 +372,138 @@ K.O.-II-Lautsprecher (USB-Audio) hörbar.
 
 ---
 
-## Runde 9 · Bibliothek, Ordner & Kits mit 1-Klick-Wechsel auf den K.O. II · Status: begonnen (Branch)
+## Runde 9 · UX-Überarbeitung: verständlich für Einsteiger, skaliert auf jedem Bildschirm · Status: offen
+
+**Nutzerfeedback (06.12., nach v2.7):** „Noch unverständlich für neue User und schlecht zu skalieren.“ Ziel: Wer die
+Seite zum ersten Mal öffnet, versteht in 5 Sekunden, was KO-LAB ist, und hat in 60 Sekunden Pads gespielt, den K.O. II
+verbunden und ein Sample hochgeladen – ohne Erklärung. **Keine neuen Funktionen in dieser Runde**, nur Aufbau, Sprache,
+Hierarchie, Layout-System. Kits (Runde 10) bauen danach auf dieser Struktur auf.
+
+### Befund (Screenshots v2.7: 1440 × 900, 1280 × 720, 800 × 1280, 390 × 844)
+
+| # | Problem | Wo |
+|---|---|---|
+| B1 | Über dem Gerät stehen **~30 Bedienelemente** um Aufmerksamkeit: 5 Technik-Chips (OUT, 42 MS, 16-BIT, 46.875 KHZ, AUDIO 44.1 · WORKLET), 13 Feature-Chips, 4 Kopf-Tasten, 3 Umschalter, Blätter-Leiste. Das Gerät beginnt bei 1280 × 720 erst unterhalb der Falz. | Kopf, Intro-Leiste, Gerätekopf |
+| B2 | **Hauptaktion unklar:** `VERBINDEN` ist anthrazit, gleichzeitig sind fünf Dinge orange (Library-Kopf, 128 MB, beide Umschalter, Modus). Orange verliert seine Bedeutung. | ganze Startseite |
+| B3 | **Drei Wörter für zwei Orte:** `KO-LAB`/`COMPUTER` und `GERÄT`/`K.O. II` wechseln je nach Umschalter (`PADS: KO-LAB · GERÄT`, `LAUTSPRECHER: COMPUTER · K.O. II`, Library `K.O. II · KO-LAB`). Badge `KL`, Zeichen `E` vor dem Gerätekopf ohne Bedeutung. | Umschalter, Display |
+| B4 | **Hilfetexte als Großbuchstaben-Wände** in 9–10 px Mono unter jedem Block – schwer lesbar, wird übersprungen. Abgeschnittene Statuszeilen im Display (`OHNE GERÄ…`, `SEQ FÜ…`), Pad-Namen mitten im Wort gekürzt (`01_BOOMBAP_KIC`). | Display, Pads, Fußtexte |
+| B5 | **Leere Zustände** als große leere Fläche: Library ohne Verbindung = leere Box mit 11 Bank-Reitern à „0“, Speicherbalken `– / 128 MB` + 128/64-Umschalter (eine einmalige Einstellung) prominent. | Library |
+| B6 | **Layout bricht statt zu skalieren:** feste px-Größen + Viewport-Media-Queries. Logo bricht bei 1280 px in zwei Zeilen, Tab-Beschriftungen umbrechen (`K.O.`/`II`, `PREP`/`& FX`), Kopf-Chips umbrechen, Smartphone: 4 Kopf-Tasten über 2 Zeilen, Bank-Spalte frisst 25 % der Breite. Seite bei 800 × 1280 = 2 559 px, bei 390 × 844 = 3 077 px hoch. | global |
+| B7 | **Navigation nach Technik statt nach Ablauf:** `PREP & FX` / `CHOP` sind Fachjargon; der Weg „Sound holen → bearbeiten → aufs Gerät“ ist nirgends sichtbar. | Tab-Leiste |
+| B8 | Code: `home.ts` 666 Zeilen, Styles verteilt auf `styles.css`/`home.css` mit je eigenen Breakpoints, keine gemeinsamen Bausteine → jede Runde stapelt neue Leisten auf die Seite. | `src/ui/` |
+
+### Festgelegte Entscheidungen
+
+- **Zwei Orte, zwei Wörter – überall gleich:** `KO-LAB` (die Werkstatt im Browser, deine Samples hier) und `K.O. II`
+  (das Gerät). Die Wörter `GERÄT`, `COMPUTER`, `KL` verschwinden aus der UI. Ausnahme Tonausgabe: `TON: LAUTSPRECHER | K.O. II`.
+- **Pro Zustand genau eine orange Hauptaktion:** nicht verbunden → `K.O. II VERBINDEN`; verbunden + KO-LAB-Samples
+  markiert → `AUF K.O. II LADEN`. Alles andere grau/anthrazit. Orange sonst nur für Aktiv-LEDs, Pegelspitzen, IN/OUT.
+- **Progressive Offenlegung:** Technik (Latenz, Raten, Worklet, Speichergröße 64/128 MB, Ports, Diagnose, Tonausgabe-Gerät)
+  wandert in ein **System-Panel** (Taste `⚙` oben rechts, Seitenpanel/Sheet). Im Kopf bleibt nur eine Statuspille:
+  `● K.O. II VERBUNDEN · OS 2.5.1` bzw. `○ K.O. II NICHT VERBUNDEN` (Antippen = verbinden bzw. System-Panel).
+- **Navigation nach Arbeitsablauf, 4 Tabs:** `K.O. II` (Start, Übertragen) · `BEARBEITEN` (bisher PREP & FX + CHOP als
+  Unteransicht `FX | CHOP`) · `SPIELEN` (PLAY: Pads/Keys/SEQ) · `AUFNEHMEN` (MIC). Interne Tab-IDs bleiben
+  (`ko2/prep/chop/play/mic`) – nur Beschriftung und Gruppierung ändern sich, damit kein Code drumherum bricht.
+- **Schrift-Regel:** UPPERCASE-Mono nur für Labels und Werte (≤ 3 Wörter). Erklärtexte in normaler Schreibung, 13 px,
+  max. eine Zeile, direkt am Element. Lange Hilfetexte unter Blöcken entfallen → kommen in die Hilfe-Ebene (9.5).
+- **Ein Layout-System für alle Größen:** Container Queries statt Viewport-Breakpoints, fluide Größen mit `clamp()`,
+  feste Mindest-Trefferfläche 44 px bei `pointer: coarse`. Kein Text bricht in Tasten/Tabs um (`nowrap` + Kürzung mit `…`,
+  voller Text im `title`).
+
+### 9.1 Design-Tokens & Bausteine (`ui/tokens.css`, `ui/components.css`, `ui/components.ts`)
+
+- `tokens.css`: Farben (bestehende), Abstände `--s1..--s6` = 4/8/12/16/24/32 px, Radien, Schatten (max. 2), Schriftgrößen
+  fluid: `--fs-xs: clamp(10px, .55rem + .2cqi, 11px)`, `--fs-s`, `--fs-m` (13 px Fließtext), `--fs-l`, `--fs-xl`.
+- `components.ts`: kleine DOM-Helfer statt Markup-Duplikaten: `seg(options)`, `button(kind: 'primary'|'secondary'|'ghost')`,
+  `chip()`, `emptyState({ title, text, action })`, `sheet({ title, body })` (Seitenpanel ≥ 900 px, Bottom-Sheet darunter),
+  `hint(text)` (einzeilig, normal geschrieben). Stile dazu nur in `components.css`.
+- `styles.css`/`home.css`/`mic.css` nutzen nur noch Tokens; doppelte Knopf-/Segment-Stile entfernen.
+- Container: `.app`, `.home`, `.k2` (Web-K.O.-II), `.lib` bekommen `container-type: inline-size`; ihre inneren Regeln
+  hängen an `@container`, nicht an `@media (max-width)`. Viewport-Media-Queries nur noch für Kopf/Navigation.
+
+### 9.2 Kopf & Navigation (`index.html`, `ui/app.ts`, `ui/actions.ts`)
+
+- Kopfzeile eine Zeile: Logo `KO-LAB` (nie umbrechen) · Tabs · Statuspille · `?` (Hilfe) · `⚙` (System).
+- Unterzeile „Sample-Werkstatt & FX-Rack …“ entfällt im Kopf (steht im Onboarding/`?`).
+- Container < 760 px: Tabs wandern in eine **feste untere Leiste** (4 Einträge, Safe-Area-Abstand,
+  `body { padding-bottom }` passend – kein Scroll-Trap). Kopf schrumpft auf Logo · Pille · `?` · `⚙`.
+- `BEARBEITEN` zeigt oben den Unterschalter `FX | CHOP` (bisherige Tabs `prep`/`chop`).
+- Aktuell ausgewähltes Sample als kleiner Chip im Kopf (`▶ 02_DUSTY_SNARE`), damit über alle Tabs klar ist, woran man arbeitet.
+
+### 9.3 Startseite neu gewichtet (`ui/home/*.ts`, ersetzt `home.ts`)
+
+Aufteilen in `home/index.ts` (Aufbau, Zustand), `home/face.ts` (bisher `ko2Face.ts`), `home/soundEdit.ts`,
+`home/library.ts`, `home/onboarding.ts`. Jede Datei < 300 Zeilen.
+
+- **Intro-Leiste mit 13 Chips entfällt.** Ersatz: 4 Kacheln im Onboarding/leeren Zustand (9.4) nach Ablauf:
+  `VORBEREITEN` (Trim, FX-Rack, Chopper) · `SPIELEN` (Pads, Keys, 16-Step-Sequencer) · `AUFNEHMEN` (Mic, Hum → Melodie,
+  Resample) · `ÜBERTRAGEN` (freie Slots, Mehrfachauswahl, 32/26,25 kHz, Kits bald). Jede Kachel springt in den Tab.
+  Zeile darüber: „Alles aus dem Sample-Tool – plus eine komplette Werkstatt.“
+- **Gerätekopf entfällt** (Status steht in der Pille, Diagnose im System-Panel). `AKTUALISIEREN` als kleines `↻` am Library-Kopf.
+- **Web-K.O.-II** (links, max. 560 px breit, skaliert als Einheit über `cqi`):
+  - Display: Zeile 1 = Status in Klartext ohne Kürzung (bei Platzmangel zweite Zeile statt `…`), darunter Wellenform,
+    darunter Infozeile `SLOT 703 · 02_DUSTY_SNARE · 0,42 S · 39 KB`. Badge `KL` → Ortsangabe `KO-LAB` bzw. `K.O. II`.
+  - Nicht verbunden: im Display eine orange Taste `K.O. II VERBINDEN` + Satz „USB-C-Kabel anschließen, K.O. II einschalten.“
+  - Pad-Quelle und Tonausgabe als **ein** kompakter Schalterblock unter dem Display:
+    `PADS: KO-LAB | K.O. II` und `TON: LAUTSPRECHER | K.O. II` (zweiter nur sichtbar, wenn USB-Audio erkannt).
+  - Blätter-Leiste (`◀ KO-LAB 01–06 ▶`) in den Display-Rand integrieren (Pfeile links/rechts neben der Infozeile).
+  - Pads: Taste + Slot-Nummer oben, Name zweizeilig mit `line-clamp: 2` (keine Kürzung mitten im Wort), `aspect-ratio: 1`.
+  - SOUND EDIT eingeklappt hinter `SOUND EDIT ▾` (Zustand in `localStorage`), offen ab Container ≥ 1100 px.
+- **Library** (rechts bzw. darunter):
+  - Kopf neutral (Anthrazit statt Orange): `SAMPLES` + Quelle `KO-LAB | K.O. II` + `↻` + Zähler.
+  - Speicher als dünne Leiste mit Text `38,2 / 128 MB frei 89,8 MB`; 128/64-Schalter → System-Panel.
+  - Bank-Reiter: Container ≥ 700 px senkrechte Leiste (28 px Zeilen, Zähler nur wenn verbunden); darunter waagerechte,
+    wischbare Chip-Reihe (`overflow-x: auto`, `scroll-snap`), die nicht die halbe Breite frisst.
+  - Leerzustände über `emptyState()`: nicht verbunden → „Verbinde deinen K.O. II, um seine Samples zu sehen.“ +
+    `K.O. II VERBINDEN` + „oder deine KO-LAB-Samples ansehen“; KO-LAB leer → „Zieh Audiodateien hierher“ + `DATEIEN WÄHLEN`
+    + `STARTER-KIT LADEN`. Keine hohen leeren Boxen (`min-height` raus).
+  - Aktionsleiste erscheint erst bei Markierung (kontextuell, unten an der Liste haftend):
+    `3 MARKIERT · AUF K.O. II LADEN · UMBENENNEN · ZURÜCKHOLEN · LÖSCHEN`.
+  - Alle Fußtexte (Antippen = markieren … Strg+A …) entfallen → Tastenkürzel in der Hilfe-Ebene.
+
+### 9.4 Onboarding beim ersten Start (`home/onboarding.ts`, `localStorage` `kolab.onboarded`)
+
+- Kein Modal. Drei kleine Hinweis-Karten nacheinander direkt am jeweiligen Element (Pfeil zeigt hin), jeweils mit
+  `WEITER` und `ÜBERSPRINGEN`:
+  1. Pads: „Tipp die Pads – das ist dein Starter-Kit.“ (weiter automatisch nach dem ersten Pad-Schlag)
+  2. Library: „Zieh eigene Sounds hierher oder nimm sie unter AUFNEHMEN auf.“
+  3. Statuspille: „Schließ deinen K.O. II an und lade Sounds direkt in seine Slots.“
+- Danach die 4 Ablauf-Kacheln aus 9.3 einmalig unter dem Gerät, schließbar.
+- `?` im Kopf startet die Tour erneut und zeigt die Tastenkürzel-Liste.
+
+### 9.5 Hilfe-Ebene (`?`)
+
+Sheet mit: Kurz erklärt (3 Sätze, was KO-LAB ist), Tour neu starten, Tastenkürzel (Pads 0–9/./Enter, Strg+A, Entf, Esc,
+Shift-Bereich), „Was ist anders als im Sample-Tool“ (die 4 Kacheln), Hinweis Sample-Tool schließen, inoffizielles Tool.
+
+### 9.6 System-Panel (`⚙`)
+
+Gruppen: **K.O. II** (Verbinden/Trennen, OS-Version, Speichergröße 64/128 MB, Upload-Rate, Ports · Diagnose, Diagnose kopieren) ·
+**Audio** (Ausgabegerät, Latenz, Samplerate, Worklet-Status, Mikrofon-Freigabe) · **App** (Version, Offline-Status, Daten zurücksetzen).
+
+### 9.7 Bildschirm-Matrix & Screenshot-Test (`tools/shots.mjs`, Ausgabe `shots/`, in `.gitignore`)
+
+Playwright-Skript, das mit Simulator (`?ko2sim`) jede Größe in drei Zuständen fotografiert (nicht verbunden / verbunden
+mit 30 Slots / 5 KO-LAB-Samples markiert): **390 × 844, 800 × 1280, 1280 × 800, 1280 × 720, 1440 × 900, 1920 × 1080,
+2560 × 1440** + 1280 × 720 bei 200 % Zoom. Prüft automatisch und gibt eine Tabelle aus:
+- `scrollWidth ≤ innerWidth` (kein Querscrollen),
+- kein Element in `.tab`, `.key`, `.seg button`, `.chip` mit mehr als einer Textzeile,
+- Hauptaktion (orange) ist im ersten Bildschirm sichtbar,
+- bei ≥ 1280 × 720: Display + alle 12 Pads ohne Scrollen sichtbar,
+- Trefferflächen ≥ 44 px bei `pointer: coarse` (Emulation),
+- genau **eine** Taste mit Klasse `primary` sichtbar.
+Vorher-/Nachher-Screenshots (v2.7 vs. neu) dem Nutzer zeigen.
+
+### Abnahme
+
+1. **5-Sekunden-Test:** Jemand, der KO-LAB nicht kennt, sieht die Startseite 5 s und sagt danach, was die App macht.
+2. **60-Sekunden-Test ohne Erklärung:** Pads spielen → K.O. II verbinden → ein Sample hochladen.
+3. Matrix aus 9.7 grün, Vorher/Nachher-Screenshots abgenommen.
+4. Alle bisherigen Funktionen erreichbar (Checkliste aus Runde 4–8 im Simulator durchklicken), Touch-Regeln eingehalten.
+
+---
+
+## Runde 10 · Bibliothek, Ordner & Kits mit 1-Klick-Wechsel auf den K.O. II · Status: begonnen (Branch)
 
 **Nutzerwunsch (06.12.):** Eigene Ordner wie „Drill“, „Reggae“ – frei benennbar. Klick auf einen Ordner lädt dessen
 Samples als Kit direkt auf den K.O. II, um schnell zwischen Kits zu wechseln. Deckt Backlog P1 (Mehrfachauswahl in der
@@ -388,7 +519,7 @@ Sample-Liste), P2 (eigene Kategorien/Slot-Bereiche) und den Persistenz-Teil von 
 - **Projekte:** Projekte auf dem K.O. II zeigen auf Slot-Nummern. Kit-Wechsel ändert den Klang jedes Projekts, das den
   Bereich nutzt (gewollt: ein Projekt spielt jedes Kit). Einmaliger Hinweis beim ersten Kit-Wechsel.
 
-### 9.1 Persistenz (`state/db.ts`, IndexedDB `kolab`, Version 1)
+### 10.1 Persistenz (`state/db.ts`, IndexedDB `kolab`, Version 1)
 
 - Stores: `samples` (id, name, settings, loop, createdAt, Audio als Float32 pro Kanal + `sampleRate`),
   `kits` (id, name, sampleIds in Reihenfolge, slotStart, slotMax, createdAt),
@@ -398,20 +529,20 @@ Sample-Liste), P2 (eigene Kategorien/Slot-Bereiche) und den Persistenz-Teil von 
 - Speichern entprellt (500 ms) bei jeder Änderung; Laden beim Start vor dem ersten Rendern der Liste.
 - Hash = SHA-256 (`crypto.subtle`) über Quell-Audio + `settingsHash` + Upload-Rate.
 
-### 9.2 Mehrfachauswahl in der Sample-Liste (Backlog P1)
+### 10.2 Mehrfachauswahl in der Sample-Liste (Backlog P1)
 
 - `Selection<T>` aus `ui/device.ts` in ein eigenes Modul auslagern und in der Sample-Liste wiederverwenden:
   Antippen, Shift-Bereich, Strg+A, Entf, Esc. Massen-Aktionen: löschen, in Ordner legen, aus Ordner nehmen, Vorlage anwenden.
 - Touch: Auswahl-Modus per langem Druck (500 ms), danach Antippen = umschalten. Touch-Regeln aus `CLAUDE.md` beachten.
 
-### 9.3 Ordner-UI (in der Bibliothek der Startansicht aus Runde 7 und im PREP-Tab)
+### 10.3 Ordner-UI (in der Bibliothek der Startansicht aus Runde 7 und im PREP-Tab)
 
 - Leiste mit `ALLE` + Ordnern als `.seg`-Tasten, `+ ORDNER`, Umbenennen (Doppeltipp / ✎), Löschen (Rückfrage).
 - Aktiver Ordner filtert die Liste. Zähler pro Ordner, Gesamtgröße beim Upload-Rate-Rendering.
 - Pro Ordner Knopf **AUF K.O. II** (orange, Hauptaktion) und Anzeige, ob dieses Kit gerade auf dem Gerät liegt.
 - Gruppe D des Web-K.O.-II (`FACE_GROUPS`) zeigt das aktive Kit; Pads spielen es lokal oder vom Gerät.
 
-### 9.4 Kit-Wechsel auf den K.O. II (`midi/kitSync.ts`, nutzt `KO2`)
+### 10.4 Kit-Wechsel auf den K.O. II (`midi/kitSync.ts`, nutzt `KO2`)
 
 1. Plan: Samples des Kits in Reihenfolge → Slots `slotStart …`. Prüfen, dass alles in den Bereich passt.
 2. Vorrendern über `renderSample` (wie Export/Upload) mit Cache in `renders` → Wechsel kostet danach nur Transferzeit.
