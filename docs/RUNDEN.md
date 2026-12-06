@@ -1,8 +1,8 @@
 # KO-LAB – Rundenplan (Stand 06.12.2026)
 
 > Für Claude Code. **Eine Runde = ein abgeschlossener, getesteter, gepushter Stand.** Nicht vorgreifen, nicht mischen.
-> Reihenfolge: **Runde 5 → Runde 6 → Runde 7 → Runde 8 → Runde 9 → Runde 10.** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
-> Bereits angefangene Arbeit an Ordnern/Kits liegt auf einem eigenen Branch und wird in **Runde 10** fortgesetzt (nach der UX-Runde 9).
+> Reihenfolge: **Runde 5 → … → Runde 9 → Runde 10 → Runde 11.** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
+> Bereits angefangene Arbeit an Ordnern/Kits liegt auf einem eigenen Branch und wird in **Runde 11** fortgesetzt (nach der Aufräum-Runde 10, deren gemerkte Ordner die Grundlage für Kits sind).
 > Ergänzt `docs/BACKLOG.md` (Nutzerfeedback). `CLAUDE.md`-Regeln gelten weiter (Shared DSP, Touch, SysEx).
 
 ## Ablauf jeder Runde
@@ -207,7 +207,7 @@ löschen über X; Backup/Restore von Projekten.
   der Gerätebezeichnung `EP-133 K.O. II`.
 - **Projekte bleiben tabu (Regel aus `CLAUDE.md`):** Pad-Zuweisung in Projekten (Projekt schreiben) gibt es in dieser
   Runde **nicht**. Die Pads des Web-K.O.-II zeigen eine **Slot-Seite** (12 aufeinanderfolgende Slots einer Bank) bzw.
-  das aktive Kit (Runde 10). Projekt-Lesen/-Backup und Pad-Zuweisung = eigene spätere Runde mit Backup-Pflicht.
+  das aktive Kit (Runde 11). Projekt-Lesen/-Backup und Pad-Zuweisung = eigene spätere Runde mit Backup-Pflicht.
 - **Startansicht:** `STATE.tab` startet auf `ko2`; der Tab steht ganz links und heißt `K.O. II`. Die übrigen Tabs
   bleiben unverändert dahinter (PREP & FX · CHOP · PLAY · MIC). Letzter Tab wird nicht gemerkt – Start ist immer K.O. II.
 - **Ohne Gerät sofort spielbar** (Grundsatz aus `CLAUDE.md`): Nicht verbunden → Pads spielen die Samples der
@@ -233,7 +233,7 @@ Container `pan-y`, nur die einzelnen Pads `touch-action: none`.
   Zeile 2 zuletzt gespielter Slot + Name, Zeile 3 Mini-Speicherbalken. Tippen auf das Display = `VERBINDEN`, wenn getrennt.
 - **Gruppentasten A–D:** wählen die Slot-Seite. A = Kicks (1–99), B = Snares (100–199), C = Cymbals (200–299),
   D = frei wählbar (Standard: Wechselbereich 700–799). Innerhalb der Bank blättern `◀ ▶` in 12er-Schritten.
-  Mapping in einer Konstante `FACE_GROUPS`, damit Runde 10 die Gruppe D auf das aktive Kit legen kann.
+  Mapping in einer Konstante `FACE_GROUPS`, damit Runde 11 die Gruppe D auf das aktive Kit legen kann.
 - **12 Pads** (Beschriftung wie am Gerät 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER, darunter Slot-Nummer + gekürzter Name;
   belegte Pads hell, leere Pads gestrichelt):
   - Pad-Quelle **KO-LAB:** spielt das zugeordnete KO-LAB-Sample über `LIVE.playBuffer` (identisch zum Export,
@@ -290,7 +290,7 @@ Hochformat 800 × 1280: keine horizontale Scrollleiste, Seite scrollt vertikal a
   zweites Processing; sichtbare Pads werden im Hintergrund vorgerendert. Verbunden → Quelle springt auf GERÄT, bis der
   Nutzer selbst wählt.
 - Statuszeile der Startseite im Fuß (`#homeStatus`), Top-Display/Transport/Werkstatt sind im Tab K.O. II ausgeblendet.
-- Starter-Kit lädt beim Start, solange die Liste leer ist (bis Runde 10 Persistenz bringt: bei jedem Start).
+- Starter-Kit lädt beim Start, solange die Liste leer ist (bis Runde 11 Persistenz bringt: bei jedem Start).
 - Spiegeln echter Pad-Drücke: `ko2Driver.onMessage` → `KO2.notePressed` (nur Anzeige). Mapping **vermutet**
   (`PAD_NOTE_BASE` 36 + Index); das Display zeigt `PAD AM GERÄT · NOTE n · KANAL k` → bitte am Gerät ablesen und unten
   unter „Messwerte“ eintragen, dann `padForNote` anpassen.
@@ -377,7 +377,7 @@ K.O.-II-Lautsprecher (USB-Audio) hörbar.
 **Nutzerfeedback (06.12., nach v2.7):** „Noch unverständlich für neue User und schlecht zu skalieren.“ Ziel: Wer die
 Seite zum ersten Mal öffnet, versteht in 5 Sekunden, was KO-LAB ist, und hat in 60 Sekunden Pads gespielt, den K.O. II
 verbunden und ein Sample hochgeladen – ohne Erklärung. **Keine neuen Funktionen in dieser Runde**, nur Aufbau, Sprache,
-Hierarchie, Layout-System. Kits (Runde 10) bauen danach auf dieser Struktur auf.
+Hierarchie, Layout-System. Kits (Runde 11) bauen danach auf dieser Struktur auf.
 
 ### Befund (Screenshots v2.7: 1440 × 900, 1280 × 720, 800 × 1280, 390 × 844)
 
@@ -525,7 +525,117 @@ Vorher-/Nachher-Screenshots (v2.7 vs. neu) dem Nutzer zeigen.
 
 ---
 
-## Runde 10 · Bibliothek, Ordner & Kits mit 1-Klick-Wechsel auf den K.O. II · Status: begonnen (Branch)
+## Runde 10 · Aufräumen + Senden an K.O. II **und** Ordner + gemerkte Ordner · Status: offen
+
+**Nutzerwunsch (06.12., nach v2.8):** Eine kleine Aufräum-Runde, die gleich ermöglicht, Samples **gleichzeitig auf den
+K.O. II und auf den Laptop** zu bringen. Außerdem soll sich KO-LAB **Ordner merken**, die über mehrere Sitzungen bestehen
+bleiben – damit man Samples nicht bei jedem Start neu hinzufügen muss.
+
+**Rahmen:** Kein neues Großfeature. 10.1 ist reines Aufräumen, 10.2 und 10.3 bauen auf vorhandenem Code auf
+(`ui/folder.ts` speichert heute schon **einen** Export-Ordner-Handle in IndexedDB `ko-lab`/`kv`/`folder`).
+Kits (jetzt Runde 11) setzen auf 10.3 auf.
+
+### Festgelegte Entscheidungen
+
+- **Dritter Ort heißt `ORDNER`** (+ Ordnername), nicht „Laptop“ oder „Computer“: `KO-LAB` (Werkstatt im Browser) ·
+  `K.O. II` (Gerät) · `ORDNER: DRUMS` (ein Ordner auf der Festplatte). Gilt in UI, Statusmeldungen und Hilfe.
+- **Ordner bleiben auf der Festplatte die Quelle:** KO-LAB merkt sich nur den Zugriff (Handle) und einen Index der
+  Dateinamen. Audio wird **nicht** in den Browser kopiert (kein doppelter Speicher, Dateien bleiben im Explorer sichtbar).
+- **Ordner entfernen = nur vergessen**, nie Dateien löschen. KO-LAB schreibt in Ordner nur neue Dateien
+  (`_2`, `_3` bei Namensgleichheit), überschreibt nie.
+- **Dauerhafter Zugriff:** Handles in IndexedDB; Chrome ab 122 bietet beim erneuten Freigeben „Bei jedem Besuch erlauben“
+  an → danach keine Abfrage mehr. Ohne diese Wahl: höchstens **ein** Klick pro Sitzung (`ORDNER FREIGEBEN`).
+- **Ohne File-System-Access (Android-Tablet, Firefox, Safari):** Ersatz-Ort `IM BROWSER` (OPFS,
+  `navigator.storage.getDirectory()`): importierte Dateien werden dort abgelegt und beim nächsten Start wieder gelistet;
+  Ziel `ORDNER` wird dort zum ZIP-/WAV-Download.
+
+### 10.1 Aufräumen (keine Verhaltensänderung)
+
+- **Begriffe:** „Gerät“ nur noch, wo ein Audio-/MIDI-Gerät allgemein gemeint ist (Ausgabegerät, Mikrofon). Wo der
+  K.O. II gemeint ist → `K.O. II`. Bekannte Stellen: `KO2_STATE_MSG` (`noport`, `noanswer`, `wedged`),
+  `ko2Device.ts` Statusmeldungen (Fehlerzustand, erst aus-/einschalten), `mic.ts` („REC DRÜCKEN, DANN AM GERÄT SPIELEN“),
+  `manager.ts` (`KEIN GERÄT` → `KEIN MIDI-GERÄT`). Danach `grep -rn "GERÄT" src index.html` durchgehen.
+- **Schrift-Regel aus Runde 9 fertigziehen:** Hinweistexte in BEARBEITEN, SPIELEN, AUFNEHMEN über `hint()` in normaler
+  Schreibung; Großbuchstaben nur für Labels/Werte. Englische Reste entfernen (`LINK FOLDER`, `SAVE TO FOLDER`).
+- **Eine Versionsquelle:** `package.json` `version` → Vite `define: { __APP_VERSION__ }` → Fußzeile, System-Panel,
+  Diagnose-JSON. Heute doppelt gepflegt: `APP_VERSION = '2.8'` hart in `ui/shell.ts`, `package.json` steht auf `2.0.0`.
+  Pro Runde Version hochzählen (diese Runde: `2.9.0`).
+- **Toter Code:** einmal `npx tsc --noEmit --noUnusedLocals --noUnusedParameters` und Unbenutztes entfernen (nicht als
+  Dauer-Einstellung). Kleines Skript `tools/unusedCss.mjs`: Klassen/IDs aus den CSS-Dateien, die in `index.html` und `src/`
+  nicht vorkommen → Liste prüfen, löschen. Alte IDs aus dem Geräte-Tab vor Runde 9 entfernen.
+- **Doku verschlanken:**
+  - `CLAUDE.md`: Architektur-Tabelle auf Stand bringen (`ui/home/*`, `shell.ts`, `tokens.css`, `components.*`,
+    `state/places.ts` neu); die Abschnitte „Startseite Runde 7 / Runde 8 / Runde 9“ zu **einem** Abschnitt „Startseite“
+    mit dem heutigen Stand zusammenfassen; Design-System-Typografie an die Runde-9-Regel anpassen; nummerierte
+    Alt-Roadmap durch Verweis auf `docs/RUNDEN.md` ersetzen.
+  - `docs/RUNDEN.md`: Abgeschlossene Runden 5–9 nach `docs/RUNDEN_ARCHIV.md` verschieben. Hier bleibt nur eine
+    Status-Tabelle (Runde · Version · offene Abnahme am Gerät) + aktuelle/kommende Runden + Messwerte.
+  - `docs/BACKLOG.md`: Status je Punkt (P1–P5) aktualisieren.
+
+### 10.2 Senden an: K.O. II und/oder Ordner (`ui/home/library.ts`, `ui/send.ts` neu, nutzt `KO2`, `FOLDER`)
+
+- Die Hauptaktion der markierten KO-LAB-Samples wird **`SENDEN`** mit zwei Ziel-Schaltern daneben:
+  `K.O. II` · `ORDNER: <NAME>` (beide an/aus, mindestens eins an, Wahl in `localStorage` `kolab.targets`).
+  Beschriftung folgt der Wahl: `AUF K.O. II LADEN` · `IN ORDNER SPEICHERN` · `AUF K.O. II + IN ORDNER`.
+  Kein Ziel-Ordner gesetzt → Schalter `ORDNER WÄHLEN …` öffnet den Picker.
+- Ablauf pro Sample, seriell: rendern → in Ordner schreiben → auf K.O. II laden. Für den K.O. II mit der Upload-Rate
+  (46,875 / 32 / 26,25 kHz), für den Ordner mit der Export-Rate des Samples; sind beide gleich, **einmal** rendern.
+  Fehler bei einem Ziel brechen das andere nicht ab. Fortschritt: `3/12 · 05_RHODES_MIN9 · ORDNER ✓ · K.O. II …`.
+  Abschluss-Zeile: `12 IN ORDNER · 11 AUF K.O. II · 1 FEHLER (KEIN FREIER SLOT)`.
+- Dateien in Ordner: Name wie Export (`exportName`), nie überschreiben.
+- **K.O. II → Ordner sichern:** In der K.O.-II-Liste für markierte Slots Aktion `IN ORDNER SICHERN`:
+  `KO2.readSound` (seriell über `KO2.run`, nie über die Dateigröße hinaus) → WAV mit der Rate aus den Metadaten →
+  Unterordner je Bank (`KICK/001_NAME.wav`, `SNARE/104_NAME.wav` …). Damit lässt sich die Sample-Bibliothek des
+  K.O. II komplett auf den Laptop sichern. (Projekte bleiben unberührt.)
+- Ohne File-System-Access: Ziel `ORDNER` = ein Download (1 Datei → WAV, mehrere → ZIP über `jszip`).
+
+### 10.3 Gemerkte Ordner (`state/places.ts` neu, ersetzt die Speicherung in `ui/folder.ts`)
+
+- **Datenmodell** (IndexedDB `ko-lab`, Version 2, Migration: alter `kv`/`folder`-Eintrag wird Ort mit Rolle `ziel`):
+  - `places`: `{ id, name, handle, role: 'quelle' | 'ziel' | 'beides', addedAt, lastScan, fileCount }`
+  - `scan`: je Ort die Dateiliste `{ path, size, lastModified }` → beim Start **sofort** anzeigen, dann im Hintergrund prüfen.
+  - `edits`: Bearbeitungen je Datei, Schlüssel `placeId:path:size:lastModified` → `{ name, settings, pad, manualTrim }`
+    (nur JSON, nie Audio). Wird beim Laden der Datei wieder angewandt → FX/SOUND EDIT/IN-OUT gehen nicht mehr verloren.
+- **Bibliothek (Ansicht KO-LAB):** oben Abschnitt `ORDNER` mit den gemerkten Orten (Name · Anzahl · Zustand) und `+ ORDNER`.
+  Einen Ort öffnen = seine Audiodateien auflisten (Unterordner als einklappbare Gruppen, Tiefe ≤ 4, max. 5 000 Dateien,
+  Endungen wav/aif/aiff/flac/mp3/ogg/m4a). Dateien werden **erst bei Gebrauch** dekodiert (Antippen = vorhören,
+  markieren, ziehen, senden) und dann zu normalen KO-LAB-Samples mit Herkunft `{ placeId, path }`.
+- **Zugriff beim nächsten Start:** `queryPermission({ mode })` je Ort (Quelle `read`, Ziel/beides `readwrite`).
+  `granted` → still neu einlesen. `prompt` → eine schmale Leiste `2 ORDNER WIEDER FREIGEBEN` → Klick fragt nacheinander
+  (`requestPermission`, Nutzergeste). Hinweis einmalig: „Wähle ‚Bei jedem Besuch erlauben‘, dann fragt Chrome nicht mehr.“
+  Ordner weg/umbenannt → Ort grau `NICHT GEFUNDEN · NEU WÄHLEN | VERGESSEN`.
+- **Aktualisieren:** `↻` am Ort und beim Zurückkehren in den Tab (`visibilitychange`, nur Vergleich Name/Größe/Datum,
+  ohne Dekodieren).
+- **Nicht gesicherte Samples** (Aufnahmen, Bounces, Starter-Kit, per Drag & Drop ohne Ort): Kennzeichnung `NUR IN DIESER
+  SITZUNG` + Aktion `IN ORDNER SICHERN` (schreibt WAV in den Ziel-Ordner; ab dann ist das Sample dateibasiert).
+- **Fallback `IM BROWSER`** (kein `showDirectoryPicker`): importierte Dateien → OPFS `kolab/samples/`, gleicher Listen-
+  Aufbau wie ein Ort, `navigator.storage.persist()` anfragen, Belegung (`storage.estimate()`) im System-Panel.
+
+### Tests
+
+Fake-Dateisystem als Dev-Hook (`?fakefs`, nur DEV, wie `?ko2sim`): `tools/fakeFs.js` liefert `showDirectoryPicker`
+mit OPFS-basierten Handles und steuerbarem `queryPermission` (`granted`/`prompt`/`denied`).
+Fälle: 2 Orte anlegen → Neuladen → Liste sofort da, ohne Picker · `prompt` → Leiste → freigeben → Liste aktuell ·
+Senden an beide Ziele: WAVs im Ort + `__SIM.log` mit `put` · Sendefehler K.O. II (Slots voll) → Ordner trotzdem
+geschrieben · K.O. II → Ordner: WAV-Header mit Rate aus den Metadaten, Bank-Unterordner · Bearbeitung (PITCH, IN/OUT,
+FX) übersteht Neuladen · Migration alter Export-Ordner · ohne `showDirectoryPicker` → Ort `IM BROWSER`.
+Screenshot-Matrix (`npm run shots`) bleibt 24/24.
+
+### Abnahme am Laptop
+
+1. Zwei echte Ordner merken (z. B. `Drums`, `Drill`), alle Tabs schließen, KO-LAB neu öffnen → Ordner und Dateien sind da;
+   höchstens einmal „Bei jedem Besuch erlauben“.
+2. 5 Samples markieren → `AUF K.O. II + IN ORDNER` → WAVs im Explorer sichtbar und Samples am K.O. II spielbar.
+3. 3 Slots vom K.O. II `IN ORDNER SICHERN` → WAVs in Bank-Unterordnern, klingen wie am Gerät.
+4. Ein Sample bearbeiten (PITCH, IN/OUT), Seite neu laden → Bearbeitung ist noch da.
+
+---
+
+## Runde 11 · Bibliothek, Ordner & Kits mit 1-Klick-Wechsel auf den K.O. II · Status: begonnen (Branch)
+
+> **Anpassung durch Runde 10:** Kits verweisen auf Dateien in gemerkten Ordnern (Herkunft `{ placeId, path }`) statt Audio in
+> IndexedDB zu kopieren; der Store `samples` aus 11.1 ist nur noch für Samples ohne Datei (Fallback `IM BROWSER`/OPFS).
+> Naheliegend: **Unterordner eines gemerkten Ordners lassen sich direkt als Kit verwenden** (Ordner `Drill/` = Kit „Drill“).
 
 **Nutzerwunsch (06.12.):** Eigene Ordner wie „Drill“, „Reggae“ – frei benennbar. Klick auf einen Ordner lädt dessen
 Samples als Kit direkt auf den K.O. II, um schnell zwischen Kits zu wechseln. Deckt Backlog P1 (Mehrfachauswahl in der
@@ -541,7 +651,7 @@ Sample-Liste), P2 (eigene Kategorien/Slot-Bereiche) und den Persistenz-Teil von 
 - **Projekte:** Projekte auf dem K.O. II zeigen auf Slot-Nummern. Kit-Wechsel ändert den Klang jedes Projekts, das den
   Bereich nutzt (gewollt: ein Projekt spielt jedes Kit). Einmaliger Hinweis beim ersten Kit-Wechsel.
 
-### 10.1 Persistenz (`state/db.ts`, IndexedDB `kolab`, Version 1)
+### 11.1 Persistenz (`state/db.ts`, IndexedDB `kolab`, Version 1)
 
 - Stores: `samples` (id, name, settings, loop, createdAt, Audio als Float32 pro Kanal + `sampleRate`),
   `kits` (id, name, sampleIds in Reihenfolge, slotStart, slotMax, createdAt),
@@ -551,20 +661,20 @@ Sample-Liste), P2 (eigene Kategorien/Slot-Bereiche) und den Persistenz-Teil von 
 - Speichern entprellt (500 ms) bei jeder Änderung; Laden beim Start vor dem ersten Rendern der Liste.
 - Hash = SHA-256 (`crypto.subtle`) über Quell-Audio + `settingsHash` + Upload-Rate.
 
-### 10.2 Mehrfachauswahl in der Sample-Liste (Backlog P1)
+### 11.2 Mehrfachauswahl in der Sample-Liste (Backlog P1)
 
 - `Selection<T>` aus `ui/device.ts` in ein eigenes Modul auslagern und in der Sample-Liste wiederverwenden:
   Antippen, Shift-Bereich, Strg+A, Entf, Esc. Massen-Aktionen: löschen, in Ordner legen, aus Ordner nehmen, Vorlage anwenden.
 - Touch: Auswahl-Modus per langem Druck (500 ms), danach Antippen = umschalten. Touch-Regeln aus `CLAUDE.md` beachten.
 
-### 10.3 Ordner-UI (in der Bibliothek der Startansicht aus Runde 7 und im PREP-Tab)
+### 11.3 Ordner-UI (in der Bibliothek der Startansicht aus Runde 7 und im PREP-Tab)
 
 - Leiste mit `ALLE` + Ordnern als `.seg`-Tasten, `+ ORDNER`, Umbenennen (Doppeltipp / ✎), Löschen (Rückfrage).
 - Aktiver Ordner filtert die Liste. Zähler pro Ordner, Gesamtgröße beim Upload-Rate-Rendering.
 - Pro Ordner Knopf **AUF K.O. II** (orange, Hauptaktion) und Anzeige, ob dieses Kit gerade auf dem Gerät liegt.
 - Gruppe D des Web-K.O.-II (`FACE_GROUPS`) zeigt das aktive Kit; Pads spielen es lokal oder vom Gerät.
 
-### 10.4 Kit-Wechsel auf den K.O. II (`midi/kitSync.ts`, nutzt `KO2`)
+### 11.4 Kit-Wechsel auf den K.O. II (`midi/kitSync.ts`, nutzt `KO2`)
 
 1. Plan: Samples des Kits in Reihenfolge → Slots `slotStart …`. Prüfen, dass alles in den Bereich passt.
 2. Vorrendern über `renderSample` (wie Export/Upload) mit Cache in `renders` → Wechsel kostet danach nur Transferzeit.
