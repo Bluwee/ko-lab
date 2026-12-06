@@ -5,7 +5,7 @@
   const be16 = (p, o) => (p[o] << 8) | p[o + 1], be32 = (p, o) => ((p[o] << 24) | (p[o + 1] << 16) | (p[o + 2] << 8) | p[o + 3]) >>> 0;
   const w16 = v => [(v >> 8) & 255, v & 255], w32 = v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
   const str = s => Array.from(new TextEncoder().encode(s));
-  const SIM = window.__SIM = { slots: new Map(), log: [], sessions: 0, wedgeOnDelete: 0, put: null, get: null, active: 0 };
+  const SIM = window.__SIM = { ...(window.__SIMCFG || {}), slots: new Map(), log: [], sessions: 0, wedgeOnDelete: 0, put: null, get: null, active: 0 };
   // Werks-Samples
   for (const [n, name, bytes] of [[1, 'kick 909', 42000], [2, 'kick dusty', 38000], [101, 'snare tight', 52000], [201, 'hh closed', 9000], [501, 'rhodes c', 412000], [701, 'my rec', 190000]])
     SIM.slots.set(n, { name: `${String(n).padStart(3, '0')}.pcm`, data: new Uint8Array(bytes), meta: { name, channels: 1, samplerate: 46875, format: 's16' } });
@@ -38,7 +38,7 @@
     send(f);
   }
   function send(f) { setTimeout(() => listener && listener({ data: new Uint8Array(f) }), 2); }
-  const input = { name: 'EP-133', manufacturer: 'teenage engineering', state: 'connected', set onmidimessage(fn) { listener = fn; }, get onmidimessage() { return listener; } };
-  const output = { name: 'EP-133', manufacturer: 'teenage engineering', state: 'connected', send(f) { if (f.some((b, i) => i > 0 && i < f.length - 1 && b > 127)) SIM.badByte = true; handle(Array.from(f)); } };
+  const input = { name: SIM.inName || 'EP-133', manufacturer: SIM.mf || 'teenage engineering', state: 'connected', set onmidimessage(fn) { listener = fn; }, get onmidimessage() { return listener; } };
+  const output = { name: SIM.outName || 'EP-133', manufacturer: SIM.mf || 'teenage engineering', state: 'connected', send(f) { if (f.some((b, i) => i > 0 && i < f.length - 1 && b > 127)) SIM.badByte = true; handle(Array.from(f)); } };
   navigator.requestMIDIAccess = async (o) => { SIM.sysexAsked = !!(o && o.sysex); return { sysexEnabled: !!(o && o.sysex), inputs: new Map([['i', input]]), outputs: new Map([['o', output]]), onstatechange: null }; };
 })();

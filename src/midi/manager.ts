@@ -44,10 +44,19 @@ export class MidiManager {
     return this.state;
   }
 
+  /**
+   * Zum Eingang passenden Ausgang finden. Windows benennt die Ports eines Geräts unterschiedlich
+   * (Windows-MIDI-Treiber: „EP-133 MIDI IN“ / „EP-133 MIDI OUT“, ältere Treiber: „MIDIIN2 (X)“ / „MIDIOUT2 (X)“).
+   */
   private findOutput(input: MIDIInput): MIDIOutput | null {
     if (!this.access) return null;
     const outs = [...this.access.outputs.values()].filter(o => o.state !== 'disconnected');
-    return outs.find(o => o.name === input.name && o.manufacturer === input.manufacturer) || outs.find(o => o.name === input.name) || null;
+    const n = normPortName(input.name), sameMf = (o: MIDIOutput) => o.manufacturer === input.manufacturer;
+    return outs.find(o => o.name === input.name && sameMf(o))
+      || outs.find(o => o.name === input.name)
+      || outs.find(o => normPortName(o.name) === n && sameMf(o))
+      || outs.find(o => normPortName(o.name) === n)
+      || null;
   }
 
   private bind(): void {
@@ -85,6 +94,16 @@ export class MidiManager {
     const p = this.ports[0], name = (p.input.name || p.driver.label).toUpperCase().slice(0, 22);
     return { text: name + (this.ports.length > 1 ? ` +${this.ports.length - 1}` : ''), live: true };
   }
+}
+
+/** Portnamen vergleichbar machen: Windows-Hüllen und IN/OUT-Endungen entfernen */
+export function normPortName(name: string | null | undefined): string {
+  let n = (name || '').trim();
+  const wrap = /^MIDI(?:IN|OUT)\d*\s*\((.*)\)$/i.exec(n);
+  if (wrap) n = wrap[1];
+  n = n.replace(/\s*\((?:MIDI[^)]*|port[^)]*)\)\s*$/i, '');
+  n = n.replace(/[\s_-]*(?:MIDI\s*)?(?:IN|OUT|INPUT|OUTPUT)(?:\s*\d+)?$/i, '');
+  return n.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 export const MIDI = new MidiManager();

@@ -46,7 +46,7 @@ verschiedenen** Ursachen, die heute nicht unterschieden werden:
   `KO2.state`, `KO2.lastError`, GREET-Antwort, letzte 20 SysEx-Frames (Hex, je max. 48 Byte, Richtung + Zeitstempel).
   Ringpuffer dafür in `Ko2Client` (nur Metadaten, kein Audio).
 
-### 5.2 Port-Zuordnung robust machen (`midi/manager.ts`)
+### 5.2 Port-Zuordnung robust machen (`midi/manager.ts`) · **Hotfix erledigt** (`normPortName`, Ursache H2 bestätigt)
 
 - `normPortName(n)`: Windows-Hüllen entfernen (`/^MIDI(IN|OUT)\d*\s*\((.*)\)$/i` → Inhalt), Suffixe in Klammern
   (`(MIDI 1.0 …)`, `Port 1` o. ä.) und Leerraum normalisieren, lowercase.
@@ -217,7 +217,7 @@ dass die Pads das jeweilige Kit spielen; Werks-Samples unverändert.
 | Messung | Wert |
 |---|---|
 | OS-Version (GREET) | – |
-| MIDI-Portnamen Windows (Ein/Aus) | – |
+| MIDI-Portnamen Windows (Ein/Aus) | `EP-133 MIDI IN` / `EP-133 MIDI OUT`, Hersteller `Microsoft Corporation`, beide `open()` OK, SysEx OK (06.12.) |
 | Upload 6 Starter-Kit-Samples (Größe / Zeit) | – |
 | Upload 1 Loop (Größe / Zeit) | – |
 | Durchsatz (KB/s) | – |
