@@ -44,10 +44,11 @@ export const DEVICEUI = {
     $('#koConnect').addEventListener('click', () => { void this.connect(); });
     $('#koRefresh').addEventListener('click', () => { void KO2.refresh(); });
     $('#koCap').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('button'); if (b) KO2.setCapacity(b.dataset.v === '64' ? 64 : 128); });
-    $('#koSrcAll').addEventListener('click', () => { this.src.all(STATE.samples.map(s => s.id)); bus.dirty = true; });
-    $('#koSrcNone').addEventListener('click', () => { this.src.clear(); bus.dirty = true; });
-    $('#koAll').addEventListener('click', () => this.selectAll());
-    $('#koNone').addEventListener('click', () => { this.dev.clear(); bus.dirty = true; });
+    // ALLE MARKIEREN wirkt auf die sichtbare Liste (Quelle KO-LAB oder K.O. II), AUFHEBEN auf beide
+    $('#koAll').addEventListener('click', () => {
+      if ($('#homeLib').dataset.view === 'lab') { this.src.all(STATE.samples.map(s => s.id)); bus.dirty = true; } else this.selectAll();
+    });
+    $('#selClear').addEventListener('click', () => { this.src.clear(); this.dev.clear(); bus.dirty = true; });
     $('#koRate').innerHTML = KO2_RATES.map(r => `<button data-v="${r}">${ko2RateLabel(r)}<small>${r === 46875 ? 'STANDARD' : 'AB OS 2.5'}</small></button>`).join('');
     $('#koRate').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('button'); if (b) KO2.setUploadRate(Number(b.dataset.v) as Ko2Rate); });
     $('#koSkip').addEventListener('click', () => { this.skip = !this.skip; bus.dirty = true; });
@@ -79,11 +80,6 @@ export const DEVICEUI = {
     $('#koUpload').addEventListener('click', () => { void this.upload(); });
     $('#koDiag').addEventListener('toggle', () => { this.sigDiag = ''; bus.dirty = true; });
     $('#koDiagCopy').addEventListener('click', () => { void this.copyDiag(); });
-    $('#koDiagBtn').addEventListener('click', () => {
-      const d = $('#koDiag') as HTMLDetailsElement;
-      d.open = true; this.sigDiag = ''; bus.dirty = true;
-      d.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
     $('#koAudioOut').addEventListener('click', () => { void this.toggleAudioOut(); });
     void this.autoConnect();
     $('#koDelete').addEventListener('click', () => { void this.deleteSel(); });
@@ -240,7 +236,7 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
   audioHint(): string {
     const os = KO2.info?.os_version || KO2.info?.sw_version || '';
     const old = /^(\d+)\.(\d+)/.exec(os);
-    if (old && (+old[1] < 2 || (+old[1] === 2 && +old[2] < 5))) return `USB-AUDIO AB OS 2.5 · GERÄT HAT OS ${os}`;
+    if (old && (+old[1] < 2 || (+old[1] === 2 && +old[2] < 5))) return `USB-AUDIO AB OS 2.5 · K.O. II HAT OS ${os}`;
     return OUTPUT.namesHidden ? 'GERÄTENAMEN NOCH VERBORGEN · MIKROFON-ZUGRIFF ERLAUBEN' : 'USB-AUDIO AB OS 2.5 · KABEL PRÜFEN';
   },
 
@@ -263,9 +259,8 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     pl.style.left = Math.min(100, used / cap * 100) + '%';
     pl.style.width = Math.max(0, Math.min(100 - used / cap * 100, planBytes / cap * 100)) + '%';
     bar.classList.toggle('over', used + planBytes > cap);
-    $('#koMemTxt').textContent = KO2.client || KO2.slots.length
-      ? `${(used / MB).toFixed(1)} / ${KO2.capacityMb} MB · ${KO2.slots.length} SAMPLES · FREI ${Math.max(0, (cap - used) / MB).toFixed(1)} MB`
-      : `— / ${KO2.capacityMb} MB`;
+    const de1 = (v: number) => v.toFixed(1).replace('.', ',');
+    $('#koMemTxt').textContent = `${de1(used / MB)} / ${KO2.capacityMb} MB · FREI ${de1(Math.max(0, (cap - used) / MB))} MB`;
     document.querySelectorAll('#koCap button').forEach(b => b.classList.toggle('on', Number((b as HTMLElement).dataset.v) === KO2.capacityMb));
     // Fortschritt
     $('#koProg').classList.toggle('on', busy && !!KO2.progress.label);
@@ -274,7 +269,6 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     // Buttons
     const can = st === 'ready';
     ($('#koRefresh') as HTMLButtonElement).disabled = !can;
-    ($('#koUpload') as HTMLButtonElement).disabled = !can || !plan.length;
     ['#koDelete', '#koPull', '#koNames'].forEach(id => { ($(id) as HTMLButtonElement).disabled = !can || (id !== '#koNames' && !this.dev.set.size); });
     ($('#koRename') as HTMLButtonElement).disabled = !can || this.dev.set.size !== 1;
     $('#koSkip').classList.toggle('on', this.skip);
@@ -287,22 +281,22 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     $('#koAudioHint').textContent = !OUTPUT.supported ? 'BROWSER KANN KEIN AUSGABEGERÄT WÄHLEN'
       : audioOn ? `VORSCHAU, PADS, KEYS UND SEQ KLINGEN AUS DEM K.O. II · ${OUTPUT.latencyMs() ?? '—'} MS`
       : ko2Out ? 'K.O. II ALS AUDIO-AUSGANG ERKANNT' : 'K.O. II NICHT ALS AUDIO-GERÄT GEFUNDEN · ' + this.audioHint();
-    ($('#koUpload') as HTMLButtonElement).textContent = plan.length ? `${plan.length} SAMPLE${plan.length > 1 ? 'S' : ''} AUF DEN K.O. II ÜBERTRAGEN` : 'AUF DEN K.O. II ÜBERTRAGEN';
     // Upload-Plan
-    if (!plan.length) $('#koPlan').innerHTML = this.src.set.size ? 'KEIN FREIER SLOT AB DIESEM START-SLOT' : 'OBEN SAMPLES MARKIEREN, DANN ZIEL-BANK ODER START-SLOT WÄHLEN.';
+    if (!plan.length) $('#koPlan').innerHTML = this.src.set.size ? 'Ab diesem Slot ist nichts mehr frei.' : '';
     else {
       const repl = plan.filter(p => p.replaces).length;
-      $('#koPlan').innerHTML = `<b>${plan.length}</b> → SLOTS <b>${plan.map(p => p.slot).slice(0, 8).join(', ')}${plan.length > 8 ? ' …' : ''}</b> · CA. <b>${fmtBytes(Math.max(0, planBytes))}</b> · ${ko2RateLabel(KO2.uploadRate)} / 16 BIT`
-        + (repl ? ` · <span class="warn">ERSETZT ${repl} BELEGTE SLOT${repl > 1 ? 'S' : ''}</span>` : '')
-        + (used + planBytes > cap ? ' · <span class="warn">PASST NICHT IN DEN SPEICHER</span>' : '');
+      $('#koPlan').innerHTML = `<b>${plan.length}</b> → Slot <b>${plan.map(p => p.slot).slice(0, 8).join(', ')}${plan.length > 8 ? ' …' : ''}</b> · ca. <b>${fmtBytes(Math.max(0, planBytes))}</b> · ${ko2RateLabel(KO2.uploadRate).replace('KHZ', 'kHz')}`
+        + (repl ? ` · <span class="warn">ersetzt ${repl} belegte${repl > 1 ? '' : 'n'} Slot${repl > 1 ? 's' : ''}</span>` : '')
+        + (used + planBytes > cap ? ' · <span class="warn">passt nicht in den Speicher</span>' : '');
     }
     // Filter-Leiste mit Zählern
     const counts = KO2_BANKS.map(b => KO2.slots.filter(s => s.slot >= b.from && s.slot <= b.to).length);
-    const fsig = this.filter + '|' + counts.join(',') + '|' + KO2.slots.length;
+    const fsig = this.filter + '|' + counts.join(',') + '|' + KO2.slots.length + '|' + live;
     if (fsig !== this.sigFilter) {
       this.sigFilter = fsig;
-      $('#koFilter').innerHTML = `<button data-v="-1" class="${this.filter < 0 ? 'on' : ''}"><b>ALLE</b><small>${KO2.slots.length}</small></button>` +
-        KO2_BANKS.map((b, i) => `<button data-v="${i}" class="${this.filter === i ? 'on' : ''}"><b>${b.label}</b><small>${b.from}–${b.to} · ${counts[i]}</small></button>`).join('');
+      const n = (c: number) => (live ? `<small>${c}</small>` : '');
+      $('#koFilter').innerHTML = `<button data-v="-1" class="${this.filter < 0 ? 'on' : ''}" title="Alle Bänke"><b>ALLE</b>${n(KO2.slots.length)}</button>` +
+        KO2_BANKS.map((b, i) => `<button data-v="${i}" class="${this.filter === i ? 'on' : ''}" title="${b.label} · Slots ${b.from}–${b.to} · ${counts[i]} belegt"><b>${b.label}</b>${n(counts[i])}</button>`).join('');
     }
     this.renderSrc();
     this.renderDev();
@@ -317,25 +311,20 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
   renderSrc(): void {
     this.src.prune(STATE.samples.map(s => s.id));
     const sig = STATE.samples.map(s => s.id + ':' + s.name + ':' + (this.src.set.has(s.id) ? 1 : 0) + ':' + this.estBytes(s.id)).join('|');
-    $('#koSrcInfo').textContent = `${this.src.set.size} / ${STATE.samples.length} MARKIERT`;
     if (sig === this.sigSrc) return;
     this.sigSrc = sig;
     $('#koSrc').innerHTML = STATE.samples.length
       ? STATE.samples.map((s, i) => `<div class="ko-row${this.src.set.has(s.id) ? ' sel' : ''}" data-id="${s.id}" draggable="true"><span class="ck"></span><span class="sn">${String(i + 1).padStart(2, '0')}</span><span class="nm">${esc(s.name)}</span><span class="sz">≈${fmtBytes(this.estBytes(s.id))}</span><span></span></div>`).join('')
-      : '<div class="ko-empty">NOCH KEINE SAMPLES IN KO-LAB · UNTEN STARTER KIT ODER DATEIEN</div>';
+      : '';
   },
 
   renderDev(): void {
     const vis = new Set(this.visibleSlots());
     this.dev.prune(KO2.slots.map(s => s.slot));
-    $('#koSelInfo').textContent = `${this.dev.set.size} MARKIERT`;
     const sig = KO2.state + '|' + this.filter + '|' + KO2.waves.size + '|' + KO2.slots.map(s => s.slot + s.name + s.bytes + ((s as { meta?: unknown }).meta ? 'm' : '') + (this.dev.set.has(s.slot) ? '*' : '')).join(',');
     if (sig === this.sigDev) return;
     this.sigDev = sig;
-    if (!KO2.client && !KO2.slots.length) {
-      $('#koSlots').innerHTML = `<div class="ko-empty">${KO2.state === 'off' ? 'K.O. II PER USB-C ANSCHLIESSEN, EINSCHALTEN UND OBEN AUF „VERBINDEN“ TIPPEN' : esc(KO2.msg())}${KO2.state === 'nooutput' || KO2.state === 'noanswer' ? '<br><br>UNTEN „PORTS · DIAGNOSE“ ÖFFNEN' : ''}</div>`;
-      return;
-    }
+    if (!KO2.client && !KO2.slots.length) { $('#koSlots').innerHTML = ''; return; }   // leerer Zustand: home/library.ts
     let h = '', lastBank = '';
     for (const s of KO2.slots) {
       if (!vis.has(s.slot)) continue;

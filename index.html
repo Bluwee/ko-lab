@@ -19,23 +19,18 @@
 <div class="app" id="app">
 
   <header class="top">
-    <div class="brand">
-      <div class="logo"><i></i>KO-LAB</div>
-      <div class="brand-sub">SAMPLE-WERKSTATT &amp; FX-RACK<br>COMPANION FÜR EP-133 K.O. II</div>
-    </div>
+    <div class="logo" title="KO-LAB · Sample-Werkstatt für den EP-133 K.O. II"><i></i>KO-LAB</div>
     <nav class="tabs" id="tabs" aria-label="Ansicht">
       <button class="tab on" data-tab="ko2"><span class="led"></span>K.O. II</button>
-      <button class="tab" data-tab="prep"><span class="led"></span>PREP &amp; FX</button>
-      <button class="tab" data-tab="chop"><span class="led"></span>CHOP</button>
-      <button class="tab" data-tab="play"><span class="led"></span>PLAY</button>
-      <button class="tab" data-tab="mic"><span class="led"></span>MIC</button>
+      <button class="tab" data-tab="prep" title="Bearbeiten: FX-Rack, Trim, Chopper"><span class="led"></span>BEARBEITEN</button>
+      <button class="tab" data-tab="play" title="Spielen: Pads, Keys, 16-Step-Sequencer"><span class="led"></span>SPIELEN</button>
+      <button class="tab" data-tab="mic" title="Aufnehmen: Mikrofon, Hum → Melodie"><span class="led"></span>AUFNEHMEN</button>
     </nav>
-    <div class="top-meta">
-      <select class="tag tag-sel" id="outSel" aria-label="Ausgabegerät" title="Ausgabegerät für Vorschau, Pads, Keys, SEQ"></select>
-      <span class="tag" id="tagLat" title="Ausgabe-Latenz (Basis + Gerät)"></span>
-      <span class="tag">16-BIT PCM</span>
-      <span class="tag" id="tagRate">46.875 KHZ</span>
-      <span class="tag" id="tagCtx">AUDIO: STANDBY</span>
+    <div class="top-r">
+      <button class="cur-chip" id="curChip" title="Ausgewähltes Sample · antippen = bearbeiten"></button>
+      <button class="pill" id="statusPill"><i></i><span class="lbl long" id="pillLong">K.O. II NICHT VERBUNDEN</span><span class="lbl short" id="pillShort">VERBINDEN</span></button>
+      <button class="icon-btn" id="btnHelp" title="Hilfe, Tour, Tastenkürzel" aria-label="Hilfe">?</button>
+      <button class="icon-btn" id="btnSys" title="System: K.O. II, Audio, App" aria-label="System">⚙</button>
     </div>
   </header>
 
@@ -145,6 +140,7 @@
     </aside>
 
     <div class="views">
+    <div class="subnav" id="editSub"><div class="pseg"><button data-v="prep">FX &amp; TRIM</button><button data-v="chop">CHOP</button></div></div>
     <section class="rack-wrap view" id="viewPrep">
       <div class="rack-head"><span class="p-id">D</span>FX-RACK <span class="rh-r">SIGNALFLUSS: PITCH → SCULPT → CRUNCH → TAPE → SUB → PUNCH → CHORUS → SPACE</span></div>
       <div class="rack" id="rack"></div>
@@ -316,108 +312,121 @@
 
     <!-- ===== K.O. II · GERÄT (USB-C SysEx) ===== -->
     <section class="view" id="viewKo2">
-      <div class="home-intro" id="homeIntro">
-        <div class="hi-blk"><b>WIE IM SAMPLE-TOOL</b><span>SLOTS LESEN · HOCHLADEN · LÖSCHEN · UMBENENNEN · VORHÖREN · ZURÜCKHOLEN · SPEICHER</span></div>
-        <div class="hi-blk hi-more"><b>NUR IN KO-LAB</b><span>
-          <button data-go="prep">FX-RACK</button><button data-go="prep">AUTO-TRIM</button><button data-go="chop">CHOPPER</button><button data-go="pads">PADS &amp; KEYS</button><button data-go="seq">16-STEP-SEQUENCER</button><button data-go="mic">MIC &amp; HUM-TO-MELODY</button><button data-go="kit">STARTER-KIT</button><button data-go="multi">MEHRFACHAUSWAHL</button><button data-go="free">UPLOAD IN FREIE SLOTS</button><button data-go="rate">32/26,25-KHZ-UPLOAD</button><button disabled>KITS (BALD)</button>
-        </span></div>
-        <button class="hi-x" id="homeIntroX" title="Leiste ausblenden" aria-label="Leiste ausblenden">✕</button>
-      </div>
-      <div class="vpanel">
-        <div class="v-head"><span class="p-id">E</span>K.O. II · GERÄT <span class="v-name" id="koPort">NICHT VERBUNDEN</span>
-          <div class="v-r">
-            <button class="key sm dark" id="koConnect"><span class="led"></span><span id="koConnectLbl">VERBINDEN</span></button>
-            <button class="key sm" id="koRefresh">AKTUALISIEREN</button>
-            <button class="key sm" id="koDiagBtn" title="Ports und Diagnose anzeigen (unten im Tab)">DIAGNOSE</button>
-            <button class="key sm" id="homeInfoBtn" title="Was kann KO-LAB? (Leiste oben ein-/ausblenden)">INFO</button>
+      <div class="ko-prog" id="koProg"><div class="ko-prog-bar"><i id="koProgI"></i></div><span id="koProgT"></span></div>
+      <div class="home" id="home">
+        <!-- LINKS: Web-K.O.-II -->
+        <div class="home-face">
+          <div id="k2Face"></div>
+          <p class="txt load-hint" id="homeLoadHint"></p>
+          <div class="home-tiles" id="homeTiles" hidden></div>
+        </div>
+        <!-- RECHTS: Samples -->
+        <div class="lib" id="homeLib" data-view="dev">
+          <div class="lib-head">
+            <b>SAMPLES</b>
+            <div class="pseg" id="libView"><button data-v="lab">KO-LAB</button><button data-v="dev">K.O. II</button></div>
+            <span class="lib-count" id="libCount"></span>
+            <button class="icon-btn" id="koRefresh" title="Liste vom K.O. II neu lesen" aria-label="Aktualisieren">↻</button>
+          </div>
+          <div class="lib-mem" id="libMem"><div class="ko-bar" id="koBar"><i class="used"></i><i class="plan"></i></div><span id="koMemTxt"></span></div>
+          <div class="lib-empty" id="libEmpty"></div>
+          <div class="lib-body">
+            <div class="lib-tabs" id="koFilter"></div>
+            <div class="lib-main">
+              <div class="lib-bar"><span id="libInfo"></span><button class="key ghost" id="koNames" title="Namen aus den Metadaten der Slots lesen">NAMEN LADEN</button><button class="key ghost" id="koAll">ALLE MARKIEREN</button></div>
+              <div class="ko-list lib-dev" id="koSlots"></div>
+              <div class="ko-list lib-lab" id="koSrc"></div>
+              <div class="lib-add lib-lab"><button class="key sm" id="homeImport">+ DATEIEN</button><button class="key sm" id="homeKit">+ STARTER-KIT</button><span class="txt">oder Audiodateien hierher ziehen</span></div>
+            </div>
+          </div>
+          <div class="lib-target" id="libTarget">
+            <div class="lt-row"><span class="lt-l">ZIEL</span><div class="pseg ko-banks" id="koTargetBank"></div></div>
+            <div class="lt-row"><label class="ko-start">AB SLOT <input type="number" id="koStart" min="1" max="999" value="700" inputmode="numeric"></label>
+              <button class="tg on" id="koSkip"><span class="led"></span>BELEGTE ÜBERSPRINGEN</button></div>
+            <p class="txt" id="koPlan"></p>
+          </div>
+          <div class="selbar" id="selBar" hidden>
+            <span class="sel-n" id="selN"></span>
+            <button class="key" id="koUpload"><span class="lbl">AUF K.O. II LADEN</span></button>
+            <button class="key sm" id="koPull" title="Vom K.O. II in die KO-LAB-Liste holen">ZURÜCKHOLEN</button>
+            <button class="key sm" id="koRename">UMBENENNEN</button>
+            <button class="key sm" id="koDelete">LÖSCHEN</button>
+            <button class="key ghost" id="selClear">AUFHEBEN</button>
           </div>
         </div>
-        <div class="ko-prog" id="koProg"><div class="ko-prog-bar"><i id="koProgI"></i></div><span id="koProgT"></span></div>
-        <div class="home-grid">
-          <!-- LINKS: Web-K.O.-II -->
-          <div class="home-face">
-            <div class="hf-bar">
-              <div class="pseg" id="homeSrc"><button data-v="lab">PADS: KO-LAB</button><button data-v="dev">GERÄT</button></div>
-              <div class="hf-page"><button class="key sm" id="homePrev" aria-label="Vorige Seite">◀</button><span class="oct-v" id="homePage">SLOTS 1–12</span><button class="key sm" id="homeNext" aria-label="Nächste Seite">▶</button></div>
-              <div class="pseg" id="homeSpk" title="Wo du die KO-LAB-Pads hörst (K.O. II = USB-Audio, ab OS 2.5)"><button data-v="pc">LAUTSPRECHER: COMPUTER</button><button data-v="ko2">K.O. II</button></div>
-            </div>
-            <div id="k2Face"></div>
-            <div class="hint" id="homeLoadHint"></div>
-            <div class="hint">PAD = SPIELEN (TASTEN 1–9, 0, „.“, ENTER) · BANK-REITER RECHTS = GRUPPE D · SAMPLE ODER DATEI AUF EIN PAD ZIEHEN = IN DIESEN SLOT LADEN · TABLET: IN DER LIBRARY MARKIEREN, DANN PAD ANTIPPEN</div>
-          </div>
-          <!-- RECHTS: SAMPLE LIBRARY -->
-          <div class="home-lib" id="homeLib" data-view="dev">
-            <div class="lib-head">
-              <b>SAMPLE LIBRARY</b>
-              <div class="pseg" id="libView"><button data-v="dev">K.O. II</button><button data-v="lab">KO-LAB</button></div>
-              <span class="lib-mem" id="koMemTxt">— / 128 MB</span>
-            </div>
-            <div class="ko-mem">
-              <div class="ko-bar" id="koBar"><i class="used"></i><i class="plan"></i></div>
-              <div class="pseg" id="koCap"><button data-v="128">128 MB</button><button data-v="64">64 MB</button></div>
-            </div>
-            <!-- Ansicht K.O. II -->
-            <div class="lib-dev">
-              <div class="ko-tools">
-                <button class="key sm" id="koAll">ALLE</button><button class="key sm" id="koNone">KEINE</button>
-                <span class="ko-info" id="koSelInfo"></span>
-              </div>
-              <div class="lib-split">
-                <div class="ko-list" id="koSlots"></div>
-                <div class="lib-tabs" id="koFilter"></div>
-              </div>
-              <div class="ko-acts">
-                <button class="key" id="koNames">NAMEN LADEN</button>
-                <button class="key" id="koRename">UMBENENNEN</button>
-                <button class="key" id="koPull">IN KO-LAB HOLEN</button>
-                <button class="key dark" id="koDelete">LÖSCHEN</button>
-              </div>
-              <div class="hint">ANTIPPEN = MARKIEREN + IM DISPLAY ZEIGEN · DOPPELKLICK = UMBENENNEN · ▶ SPIELT AM GERÄT · ↓ HOLT NACH KO-LAB · ✕ LÖSCHT · SLOT AUF „KO-LAB“ ZIEHEN = ZURÜCKHOLEN</div>
-            </div>
-            <!-- Ansicht KO-LAB -->
-            <div class="lib-lab">
-              <div class="ko-tools">
-                <button class="key sm" id="koSrcAll">ALLE</button><button class="key sm" id="koSrcNone">KEINE</button>
-                <span class="ko-info" id="koSrcInfo"></span>
-              </div>
-              <div class="ko-list" id="koSrc"></div>
-              <div class="ko-tools hl-add">
-                <button class="key sm" id="homeKit">+ STARTER KIT</button><button class="key sm dark" id="homeImport">+ DATEIEN</button>
-                <span class="ko-info">ODER DATEIEN HIER ABLEGEN</span>
-              </div>
-              <div class="f-lbl">ZIEL AUF DEM K.O. II</div>
-              <div class="pseg ko-banks" id="koTargetBank"></div>
-              <div class="ko-target">
-                <label class="ko-start">START-SLOT <input type="number" id="koStart" min="1" max="999" value="700" inputmode="numeric"></label>
-                <button class="tg on" id="koSkip"><span class="led"></span>BELEGTE SLOTS ÜBERSPRINGEN</button>
-              </div>
-              <div class="f-lbl">UPLOAD-SAMPLERATE</div>
-              <div class="pseg ko-banks" id="koRate"></div>
-              <div class="hint" id="koRateHint"></div>
-              <div class="f-lbl">AUDIO ÜBER USB</div>
-              <button class="tg" id="koAudioOut"><span class="led"></span>WIEDERGABE ÜBER K.O. II</button>
-              <div class="hint" id="koAudioHint"></div>
-              <div class="ko-plan" id="koPlan"></div>
-              <button class="key orange wide" id="koUpload">AUF DEN K.O. II ÜBERTRAGEN</button>
-            </div>
-          </div>
-        </div>
-        <details class="ko-diag" id="koDiag">
-          <summary>PORTS · DIAGNOSE</summary>
-          <div class="ko-ports" id="koPorts"></div>
-          <div class="ko-diag-row"><span class="ko-info" id="koDiagInfo"></span><button class="key sm dark" id="koDiagCopy">DIAGNOSE KOPIEREN</button></div>
-          <div class="hint">ALLE MIDI-EIN- UND -AUSGÄNGE MIT TREIBER UND GEFUNDENEM GEGENSTÜCK · DIAGNOSE = PORTS, ZUSTAND, GREET UND DIE LETZTEN 20 SYSEX-FRAMES (OHNE AUDIO, SERIENNUMMER GEKÜRZT)</div>
-        </details>
-        <div class="hint">VOR DEM VERBINDEN DAS OFFIZIELLE SAMPLE-TOOL SCHLIESSEN (NUR EIN PROGRAMM DARF GLEICHZEITIG AUF DEN SPEICHER ZUGREIFEN) · ANTIPPEN = MARKIEREN · SHIFT+KLICK = BEREICH · STRG+A = ALLE · ENTF = LÖSCHEN · ESC = AUSWAHL AUFHEBEN · ▶ SPIELT DAS SAMPLE AM GERÄT · PROJEKTE AUF DEM GERÄT WERDEN NICHT VERÄNDERT</div>
       </div>
     </section>
     </div>
   </main>
 
-  <footer class="foot">
-    <span>KO-LAB V2.0 · VITE + TYPESCRIPT · PWA · LÄUFT KOMPLETT LOKAL IM BROWSER (AUCH OFFLINE)</span>
-    <span>INOFFIZIELLES COMMUNITY-TOOL · NICHT MIT TEENAGE ENGINEERING VERBUNDEN</span>
-  </footer>
+  <footer class="foot"><span class="txt">KO-LAB · inoffizielles Community-Tool, nicht mit Teenage Engineering verbunden · läuft lokal im Browser, auch offline</span></footer>
+</div>
+
+
+<!-- System-Panel (⚙) – wird von shell.ts in ein Sheet verschoben -->
+<div id="sysBody" hidden>
+  <section>
+    <h4>K.O. II</h4>
+    <div class="kv"><span>STATUS</span><span id="koPort">NICHT VERBUNDEN</span></div>
+    <div class="row2"><button class="key sm" id="koConnect"><span class="led"></span><span id="koConnectLbl">VERBINDEN</span></button></div>
+    <div class="f-lbl">SPEICHERGRÖSSE</div>
+    <div class="pseg" id="koCap"><button data-v="128">128 MB</button><button data-v="64">64 MB</button></div>
+    <div class="f-lbl">UPLOAD-SAMPLERATE</div>
+    <div class="pseg ko-banks" id="koRate"></div>
+    <p class="txt" id="koRateHint"></p>
+    <details class="ko-diag" id="koDiag">
+      <summary>PORTS · DIAGNOSE</summary>
+      <div class="ko-ports" id="koPorts"></div>
+      <div class="ko-diag-row"><span class="ko-info" id="koDiagInfo"></span><button class="key sm dark" id="koDiagCopy">DIAGNOSE KOPIEREN</button></div>
+    </details>
+  </section>
+  <section>
+    <h4>AUDIO</h4>
+    <div class="f-lbl">TON-AUSGABE</div>
+    <select class="sel" id="outSel" aria-label="Ausgabegerät" title="Ausgabegerät für Vorschau, Pads, Keys, SEQ"></select>
+    <button class="tg" id="koAudioOut"><span class="led"></span>WIEDERGABE ÜBER K.O. II</button>
+    <p class="txt" id="koAudioHint"></p>
+    <div class="kv"><span>LATENZ</span><span id="tagLat">—</span><span>EXPORT</span><span><span id="tagRate">46.875 KHZ</span> · 16-BIT PCM</span><span>ENGINE</span><span id="tagCtx">AUDIO: STANDBY</span></div>
+    <div class="row2"><button class="key sm" id="sysMicNames" title="Gerätenamen erscheinen erst nach der Mikrofon-Freigabe">GERÄTENAMEN FREIGEBEN</button></div>
+  </section>
+  <section>
+    <h4>APP</h4>
+    <div class="kv"><span>VERSION</span><span id="sysVersion"></span><span>OFFLINE</span><span id="sysOffline"></span></div>
+    <div class="row2"><button class="key sm" id="sysReset">DATEN ZURÜCKSETZEN</button></div>
+    <p class="txt">Setzt gespeicherte Einstellungen zurück (Pattern, Ansicht, Geräteauswahl). Samples auf dem K.O. II bleiben unberührt.</p>
+  </section>
+</div>
+
+<!-- Hilfe (?) -->
+<div id="helpBody" hidden>
+  <section>
+    <h4>KURZ ERKLÄRT</h4>
+    <p class="txt">KO-LAB ist eine Sample-Werkstatt für den K.O. II im Browser. Du bereitest Sounds vor, spielst sie auf den Pads und lädst sie per USB-C direkt in die Slots des Geräts. Alles läuft lokal – auch offline.</p>
+    <div class="row2"><button class="key sm" id="helpTour">TOUR NEU STARTEN</button></div>
+  </section>
+  <section>
+    <h4>WAS IST ANDERS ALS IM SAMPLE-TOOL</h4>
+    <p class="txt">Alles aus dem Sample-Tool – plus eine komplette Werkstatt.</p>
+    <div class="tiles" id="helpTiles"></div>
+  </section>
+  <section>
+    <h4>TASTENKÜRZEL</h4>
+    <div class="kv keys-kv">
+      <span>1–9 · 0 · . · ENTER</span><span>Pads spielen (Startseite)</span>
+      <span>STRG + A</span><span>Alle markieren</span>
+      <span>SHIFT + KLICK</span><span>Bereich markieren</span>
+      <span>ENTF</span><span>Markierte Slots löschen</span>
+      <span>ESC</span><span>Auswahl aufheben · Panel schließen</span>
+      <span>DOPPELKLICK</span><span>Slot umbenennen</span>
+      <span>LEERTASTE</span><span>Play / Stop (Bearbeiten, SEQ)</span>
+    </div>
+  </section>
+  <section>
+    <h4>GUT ZU WISSEN</h4>
+    <p class="txt">Schließ das offizielle Sample-Tool, bevor du verbindest – nur ein Programm darf gleichzeitig auf den Speicher zugreifen.</p>
+    <p class="txt">Samples ziehst du auf ein Pad, um sie genau in diesen Slot zu laden. Auf dem Tablet: in der Liste markieren, dann Pad antippen.</p>
+    <p class="txt">Inoffizielles Community-Tool. Projekte auf dem K.O. II werden nie verändert.</p>
+  </section>
 </div>
 
 <div class="drop" id="drop"><div>SAMPLES ABLEGEN<small>WAV · MP3 · OGG · FLAC · M4A</small></div></div>

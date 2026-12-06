@@ -1,9 +1,12 @@
 /* =====================================================================
    KO-LAB · Boot
    ===================================================================== */
+import './ui/tokens.css';
 import './ui/styles.css';
+import './ui/components.css';
 import './ui/mic.css';
 import './ui/home.css';
+import { SHELL } from './ui/shell';
 import { ENGINE } from './audio/engine';
 import { bus } from './state/bus';
 import { STATE } from './state/store';
@@ -43,6 +46,7 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 
+SHELL.build();   // zuerst: verschiebt System-/Hilfe-Inhalte ins Panel (IDs bleiben gleich)
 UI.build();
 CHOP.buildUI();
 PLAY.build();

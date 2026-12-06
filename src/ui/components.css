@@ -1,0 +1,75 @@
+/* =====================================================================
+   BAUSTEINE (Runde 9) – Stile zu ui/components.ts. Nur Tokens.
+   Tasten: .key (sekundär, grau) · .key.primary (die EINE Hauptaktion, orange) · .key.ghost (Text-Taste)
+   Kein Text bricht in Tasten/Tabs/Segmenten um (nowrap + Kürzung, voller Text im title).
+   ===================================================================== */
+[hidden]{display:none !important}
+.key,.tab,.pseg button,.seg button,.pill,.lib-tabs button{white-space:nowrap}
+.key{min-height:var(--hit);min-width:var(--hit)}
+.key.sm{min-height:var(--hit)}
+.key.primary{background:var(--orange);color:#fff;box-shadow:0 3px 0 var(--orange-d)}
+.key.primary:active{box-shadow:0 1px 0 var(--orange-d)}
+.key.ghost{background:transparent;box-shadow:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:0 var(--s2);text-transform:none;letter-spacing:.02em}
+.key.ghost:hover{color:var(--orange)}
+.key .lbl{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--hit);height:var(--hit);flex:0 0 auto;border:1.5px solid var(--line);border-radius:10px;background:transparent;font-size:16px;font-weight:800}
+.icon-btn:hover{border-color:var(--anth)}
+.icon-btn.on{background:var(--anth);color:#fff;border-color:var(--anth)}
+
+/* Segment-Schalter: aktiv = Anthrazit (Orange ist für die Hauptaktion reserviert) */
+.pseg button,.seg button{min-height:var(--hit)}
+.pseg button.on,.seg button.on{background:var(--anth);color:#fff}
+
+/* Statuspille */
+.pill{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--hit);min-width:var(--hit);flex:0 1 auto;padding:0 var(--s3);border:1.5px solid var(--line);border-radius:999px;background:transparent;font-size:var(--fs-xs);font-weight:800;letter-spacing:.06em;max-width:100%;overflow:hidden}
+.pill i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink2);flex:0 0 auto}
+.pill.on i{background:var(--orange);border-color:var(--orange);box-shadow:0 0 6px rgba(255,77,0,.8)}
+.pill.bad{border-color:var(--orange);color:var(--orange)}
+.pill .lbl{overflow:hidden;text-overflow:ellipsis}
+.pill .short{display:none}
+
+/* Erklärsatz: normal geschrieben, eine Zeile direkt am Element */
+.txt{font-size:var(--fs-m);line-height:1.45;text-transform:none;letter-spacing:0;color:var(--ink2);margin:0}
+.txt b{color:var(--ink)}
+
+/* Leerer Zustand */
+.empty{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s3);padding:var(--s4);border:1.5px dashed var(--mid-d);border-radius:var(--r)}
+.empty h3{margin:0;font-size:var(--fs-s);letter-spacing:.12em}
+.empty .acts{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center}
+
+/* Sheet: Seitenpanel ≥ 900 px, darunter Bottom-Sheet */
+.sheet{position:fixed;inset:0;z-index:60;display:none}
+.sheet.open{display:block}
+.sheet-scrim{position:absolute;inset:0;background:rgba(17,17,17,.35)}
+.sheet-panel{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--body);box-shadow:var(--sh-pop);display:flex;flex-direction:column;touch-action:pan-y}
+.sheet-head{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);border-bottom:1.5px solid var(--line)}
+.sheet-head b{font-size:var(--fs-s);letter-spacing:.14em;flex:1}
+.sheet-body{overflow-y:auto;padding:var(--s4);display:flex;flex-direction:column;gap:var(--s4);overscroll-behavior:contain}
+.sheet-body h4{margin:0 0 var(--s2);font-size:var(--fs-xs);letter-spacing:.14em;color:var(--ink2)}
+.sheet-body section{display:flex;flex-direction:column;gap:var(--s2)}
+.sheet-body .row2{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}
+.sheet-body .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s1) var(--s3);font-size:var(--fs-xs)}
+.sheet-body .kv span:nth-child(odd){color:var(--ink2)}
+@media (max-width:899px){
+  .sheet-panel{top:auto;left:0;width:100%;max-height:86dvh;border-radius:var(--r-l) var(--r-l) 0 0;padding-bottom:env(safe-area-inset-bottom)}
+}
+
+/* Hinweis-Karte (Onboarding) */
+.coach{position:absolute;z-index:40;width:min(300px,calc(100vw - 24px));background:var(--anth);color:#fff;border-radius:var(--r);padding:var(--s3) var(--s4);box-shadow:var(--sh-pop)}
+.coach p{margin:0 0 var(--s3);font-size:var(--fs-m);line-height:1.45;text-transform:none;letter-spacing:0}
+.coach .acts{display:flex;gap:var(--s2);justify-content:flex-end}
+.coach .key{background:#fff;color:var(--ink);box-shadow:none}
+.coach .key.ghost{background:transparent;color:#fff}
+.coach .step{font-size:var(--fs-xs);color:#BDBDB6;letter-spacing:.12em;margin-bottom:var(--s1)}
+.coach::before{content:"";position:absolute;width:12px;height:12px;background:var(--anth);transform:rotate(45deg)}
+.coach[data-side="below"]::before{top:-6px;left:var(--ax,24px)}
+.coach[data-side="above"]::before{bottom:-6px;left:var(--ax,24px)}
+.coach[data-side="right"]::before{left:-6px;top:var(--ay,24px)}
+.coach[data-side="left"]::before{right:-6px;top:var(--ay,24px)}
+
+/* Ablauf-Kacheln */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s2)}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1);text-align:left;padding:var(--s3);border:1.5px solid var(--line);border-radius:var(--r);background:var(--soft);min-height:var(--hit);white-space:normal}
+.tile b{font-size:var(--fs-s);letter-spacing:.12em}
+.tile span{font-size:var(--fs-m);text-transform:none;letter-spacing:0;color:var(--ink2);line-height:1.35}
+.tile:hover{border-color:var(--anth)}

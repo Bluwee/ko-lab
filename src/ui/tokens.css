@@ -1,0 +1,26 @@
+/* =====================================================================
+   DESIGN-TOKENS (Runde 9) – eine Quelle für Abstände, Radien, Schatten, Schriftgrößen.
+   Farben wie bisher (K.O.-II / Rams). Orange nur für die EINE Hauptaktion, Aktiv-LEDs, Pegelspitzen, IN/OUT.
+   Schriftgrößen fluid über cqi (Container-Breite) mit festen Grenzen.
+   ===================================================================== */
+:root{
+  --body:#E8E8E3; --page:#D9D9D3; --disp:#111111; --orange:#FF4D00; --orange-d:#B83700;
+  --mid:#C8C8C2; --mid-d:#A6A69F; --anth:#2B2B2B; --anth-d:#0E0E0E; --ink:#1E1E1C; --ink2:#6A6A64;
+  --line:#CFCFC8; --lcd:#EDEDE6; --lcd2:#7A7A74; --soft:#F1F1EC;
+  --mono: ui-monospace, "JetBrains Mono", "IBM Plex Mono", "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  --r-s:6px; --r:12px; --r-l:18px;
+  --sh-key:0 3px 0 var(--mid-d);          /* Schatten 1: Tasten-Unterkante */
+  --sh-pop:0 10px 30px rgba(0,0,0,.18);   /* Schatten 2: schwebende Ebenen (Sheet, Hinweis-Karte) */
+
+  --fs-xs: clamp(10px, .55rem + .2cqi, 11px);
+  --fs-s:  clamp(11px, .6rem + .25cqi, 12px);
+  --fs-m:  13px;                           /* Fließtext / Erklärsätze */
+  --fs-l:  clamp(14px, .7rem + .5cqi, 16px);
+  --fs-xl: clamp(18px, .9rem + 1cqi, 26px);
+
+  --hit: 40px;                             /* Mindest-Trefferfläche (Maus) */
+  --nav-h: 0px;                            /* Höhe der unteren Tab-Leiste (nur schmal) */
+}
+@media (pointer:coarse){ :root{ --hit:44px } }

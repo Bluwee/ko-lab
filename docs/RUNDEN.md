@@ -372,7 +372,7 @@ K.O.-II-Lautsprecher (USB-Audio) hörbar.
 
 ---
 
-## Runde 9 · UX-Überarbeitung: verständlich für Einsteiger, skaliert auf jedem Bildschirm · Status: offen
+## Runde 9 · UX-Überarbeitung: verständlich für Einsteiger, skaliert auf jedem Bildschirm · Status: v2.8, Matrix 24/24 grün · **Abnahme 1–2 (Personentest) offen**
 
 **Nutzerfeedback (06.12., nach v2.7):** „Noch unverständlich für neue User und schlecht zu skalieren.“ Ziel: Wer die
 Seite zum ersten Mal öffnet, versteht in 5 Sekunden, was KO-LAB ist, und hat in 60 Sekunden Pads gespielt, den K.O. II
@@ -493,6 +493,28 @@ mit 30 Slots / 5 KO-LAB-Samples markiert): **390 × 844, 800 × 1280, 1280 × 80
 - Trefferflächen ≥ 44 px bei `pointer: coarse` (Emulation),
 - genau **eine** Taste mit Klasse `primary` sichtbar.
 Vorher-/Nachher-Screenshots (v2.7 vs. neu) dem Nutzer zeigen.
+
+### Umsetzung (v2.8, Stand 06.12.)
+
+- `ui/tokens.css` (Farben, Abstände, Radien, `--fs-*` per `clamp`/`cqi`, `--hit` 40 px bzw. 44 px bei `pointer:coarse`,
+  `--nav-h`), `ui/components.css` + `ui/components.ts` (`button`/`setKind`, `seg`, `chip`, `hint`, `emptyState`, `sheet`).
+- `ui/shell.ts` (`SHELL`): Kopf, Statuspille, Sample-Chip, Unterschalter `#editSub` (FX & TRIM | CHOP), Sheets `⚙`/`?`,
+  Esc. Tabs: K.O. II · BEARBEITEN · SPIELEN · AUFNEHMEN (IDs unverändert). Unter 760 px Tab-Leiste unten (fixed).
+- `ui/home/` ersetzt `home.ts` + `ko2Face.ts`: `model.ts` (Zustand `H`, Gruppen, Seiten), `voices.ts` (Pad-Stimmen),
+  `face.ts` (Display mit Statuszeile, CTA, Wellenform, Infozeile ◀▶; Schalter; Pads), `soundEdit.ts` (einklappbar),
+  `library.ts` (Kopf, Speicherbalken, Bank-Reiter, Leerzustände, Aktionsleiste), `onboarding.ts` (3 Karten + Kacheln),
+  `index.ts` (Fassade `HOME`). Alle < 300 Zeilen.
+- Container: `#viewKo2` (home), `.k2`, `.lib`. `.app` ist bewusst **kein** Container (sonst wären `position:fixed`-Kinder
+  – Tab-Leiste, Sheets – an ihn gebunden). Container-Queries stylen nie den Container selbst.
+- **Primary-Regel:** genau eine sichtbare `.primary` je Zustand – Display-CTA (VERBINDEN / SAMPLES AUF K.O. II LADEN /
+  „n AUF K.O. II LADEN“ im gestapelten Layout), sonst `#koUpload` in der Aktionsleiste.
+- Abweichungen: Pad-Höhe im Zweispalten-Layout per JS (`FACE.fitPads()`, Rest-Höhe bis zum Fensterrand), nicht rein per
+  `cqi`. SOUND EDIT ist standardmäßig nur ab 1100 px Breite **und** 860 px Höhe offen (gemerkt in `kolab.home.edit`).
+  Kein „Trennen“ in der Pille (gibt es nicht – keine neuen Funktionen). Erklärtexte der Tabs PREP/CHOP/PLAY/MIC
+  sind noch in Großbuchstaben (nur der Startseiten-Text wurde umgestellt).
+- `tools/shots.mjs` (`npm run shots -- <label> [url]`): Auswahl im Zustand `sel` per echten Klicks (Modul-Importe aus dem
+  Test liefern nach HMR eine zweite Instanz). Ergebnis: v2.7 0/24 (keine `.primary`, 48–138 zu kleine Touch-Ziele,
+  Falz verfehlt bis 1920 px), v2.8 **24/24 grün**; Seitenhöhe 390 × 844 von 3077 auf 1390 px, 1280 × 720 von 1598 auf 868 px.
 
 ### Abnahme
 

@@ -13,10 +13,11 @@ import { clone, setPath } from '../state/settings';
 import { STATE, addSample, current, holder, type Holder, type Sample, type Tab } from '../state/store';
 import { UI } from './app';
 import { CHOP } from './chop';
-import { $$, fmtBytes } from './dom';
+import { fmtBytes } from './dom';
 import { MARKS } from './wave';
 import { MICUI } from './mic';
 import { PLAY } from './play';
+import { SHELL } from './shell';
 
 /* ---------- Einstellungen ändern ---------- */
 export function onSettingChange(path: string, value: unknown, fromKnob = false): void {
@@ -191,7 +192,7 @@ export function setTab(t: Tab): void {
   STATE.tab = t;
   document.body.classList.remove('tab-prep', 'tab-chop', 'tab-play', 'tab-mic', 'tab-ko2');
   document.body.classList.add('tab-' + t);
-  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  SHELL.onTab(t);
   const smp = current();
   if (t === 'chop' && smp) CHOP.ensure(smp);
   if (t === 'mic') MICUI.enter();

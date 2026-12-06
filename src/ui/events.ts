@@ -18,6 +18,7 @@ import { MICUI } from './mic';
 import { KEY_CODES, PAD_CODES, PLAY } from './play';
 import { SEQUI } from './seq';
 import { DEVICEUI } from './device';
+import { SHELL } from './shell';
 import { clamp } from '../audio/util';
 
 function midiLabel(): void {
@@ -101,7 +102,7 @@ export function bindEvents(): void {
   window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) drop.classList.remove('show'); });
   window.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; drop.classList.remove('show'); void importFiles(e.dataTransfer!.files); });
   // Tabs, MIDI, Ordner-Export
-  $('#tabs').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('.tab'); if (b) setTab(b.dataset.tab as Tab); });
+  $('#tabs').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('.tab'); if (b) SHELL.pick(b.dataset.tab as Tab); });
   $('#btnMidi').addEventListener('click', () => { void connectMidi(); });
   $('#btnLinkFolder').addEventListener('click', () => { void FOLDER.link(); });
   $('#btnSaveCur').addEventListener('click', () => { void FOLDER.saveCurrent(); });
@@ -111,6 +112,8 @@ export function bindEvents(): void {
   window.addEventListener('keydown', e => {
     const tgt = e.target as Element;
     if (tgt.closest && tgt.closest('input,textarea,select')) return;
+    if (e.key === 'Escape' && SHELL.escape()) return;
+    if (tgt.closest && tgt.closest('.sheet')) return;   // Tastatur im Panel nicht an Pads/Listen weitergeben
     if (STATE.tab === 'ko2' && (HOME.key(e) || DEVICEUI.key(e))) return;   // Pads 1–9/0/./Enter · Strg+A / Entf / Esc
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const onKnob = !!(tgt.closest && tgt.closest('.knob'));

@@ -21,6 +21,7 @@ import { DEVICEUI } from './device';
 import { KO2 } from '../midi/ko2Device';
 import { OUTPUT, isKo2Audio } from '../audio/output';
 import { HOME } from './home';
+import { SHELL } from './shell';
 
 export const KNOBS = new Map<string, Knob>();
 
@@ -104,7 +105,7 @@ export const UI = {
     $$('.mod').forEach(m => m.classList.toggle('on', !!(s.fx as unknown as Record<string, { on: boolean }>)[m.dataset.mod!].on));
     const hint = $('#hackHint');
     hint.classList.toggle('hot', s.workshop.speedHack);
-    hint.textContent = s.workshop.speedHack ? '▲ AUF K.O. II −12 PITCH EINSTELLEN · VORSCHAU KLINGT WIE AUF DEM GERÄT' : 'RENDERT MIT DOPPELTER GESCHWINDIGKEIT (+12 HT) → HALBER SPEICHER.';
+    hint.textContent = s.workshop.speedHack ? '▲ AUF K.O. II −12 PITCH EINSTELLEN · VORSCHAU KLINGT WIE AUF DEM K.O. II' : 'RENDERT MIT DOPPELTER GESCHWINDIGKEIT (+12 HT) → HALBER SPEICHER.';
     $('#tagRate').textContent = (s.workshop.rate / 1000).toFixed(s.workshop.rate === 46875 ? 3 : 1) + ' KHZ';
     bus.dirty = true;
   },
@@ -166,6 +167,8 @@ export const UI = {
     PLAY.refreshPads();
     if (STATE.tab === 'ko2') { DEVICEUI.refresh(); HOME.refresh(); }
     SEQUI.refreshNames();
+    SHELL.refresh();
+    if (STATE.tab !== 'ko2' && SHELL.sys?.isOpen()) DEVICEUI.refresh();   // System-Panel zeigt K.O.-II-Werte
     this.renderOutput();
     bus.waveDirty = true;
   },

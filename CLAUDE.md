@@ -15,6 +15,7 @@ npx tsc --noEmit     # Typecheck (muss fehlerfrei sein)
 npm run build        # Production-Build → dist/ (inkl. sw.js)
 npm run preview -- --base /ko-lab/   # Build unter dem GitHub-Pages-Subpfad testen
 npm run icons        # App-Icons (SVG + PNG) nach public/ neu erzeugen
+npm run shots -- after   # Bildschirm-Matrix (8 Größen × 3 Zustände, Simulator) → shots/after/ (Dev-Server muss laufen)
 ```
 
 Deployment: jeder Push auf `main` → `.github/workflows/deploy.yml` (Node 20, `npm ci`, Typecheck, Build, GitHub Pages).
@@ -30,7 +31,7 @@ Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*.
 | `presets/` | 9 klassische + 3 Hip-Hop/Soul-Presets (`J Dilla Swing Warmth`, `Lo-Fi Tape Loop`, `Crisp Vinyl Snare`) |
 | `midi/` | `manager.ts` (WebMIDI, Hot-Plug, SysEx nur auf Anfrage), `drivers.ts` (K.O. II, Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks), `ko2Sysex.ts` (EP-133-SysEx: packed7, Framing, FILE-Client), `ko2Device.ts` (Geräte-Dienst: Slots, Speicher, Upload/Löschen/Vorhören/Zurückholen) |
 | `mic/` | `input.ts` (Geräteauswahl, Gain, kein Monitoring), `yin.ts` (Pitch 70–1100 Hz), `keyfinder.ts` (Krumhansl-Schmuckler), `hum.ts` (Offline-Melodie-Extraktion), `melody.ts` (Live-Player + Offline-Render), `smf.ts` (SMF Type 0) |
-| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `home.ts`/`home.css`/`ko2Face.ts`/`miniWave.ts` (Startseite, Runde 7), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
+| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `home/` (Startseite: `index.ts` Fassade `HOME`, `model.ts`, `face.ts`, `voices.ts`, `soundEdit.ts`, `library.ts`, `onboarding.ts`), `home.css`, `miniWave.ts`, `shell.ts` (Kopf, Statuspille, Sheets ⚙/?), `components.ts`/`components.css`/`tokens.css` (Bausteine, Runde 9), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
 
 Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur wenn `bus.dirty`), Waveform, Meter, den MIC-Tab und den SEQ-Playhead (`SEQUI.frame()` läuft immer, damit die Playhead-Queue auch in anderen Tabs abgebaut wird).
 
@@ -96,7 +97,7 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
 
 - Tab `ko2` steht links und ist die Startansicht (`STATE.tab`, `<body class="tab-ko2">`); der letzte Tab wird nicht gemerkt.
   Im Tab sind Top-Display, Transport und Werkstatt ausgeblendet → Statusmeldungen gehen zusätzlich nach `#homeStatus`.
-- `HOME` (`ui/home.ts`) nutzt `DEVICEUI` (Bibliothek `#koSrc`, Geräteliste `#koSlots`) mit – keine zweite Liste.
+- `HOME` (`ui/home/`) nutzt `DEVICEUI` (Bibliothek `#koSrc`, Geräteliste `#koSlots`) mit – keine zweite Liste.
 - Pads: Quelle KO-LAB = gerenderter Klang (`renderSample`) direkt auf `ENGINE.out` (Rack ist drin, kein Live-Bus);
   Quelle GERÄT = `KO2.audition`, gesperrt bei `busy-op`. `FACE_GROUPS` (A–D → Slot-Bereiche) ist der Haken für Runde 10 (D folgt bis dahin dem Bank-Reiter).
 - Drag & Drop: `application/x-kolab-samples` (IDs) auf Pad = Upload in genau diesen Slot (Rückfrage, wenn belegt),
@@ -118,7 +119,26 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
   **IN/OUT** = `manualTrim` (+ `autoTrim = false`) → geht über `renderSample` in Export und Upload.
 - SOUND EDIT wirkt nur auf KO-LAB-Samples; für Geräteslots ausgegraut (Pad-Parameter liegen am Gerät im Projekt → spätere Runde).
 - KEY/LEGATO brauchen das Loslassen: Pads `pointerup`/`pointercancel`/`lostpointercapture`, Tastatur `HOME.keyUp`.
-- Schalter `LAUTSPRECHER: COMPUTER | K.O. II` = `OUTPUT.choose('')` bzw. `DEVICEUI.toggleAudioOut()` (USB-Audio).
+- Schalter `TON: LAUTSPRECHER | K.O. II` (`#homeSpk`) = `OUTPUT.choose('')` bzw. `DEVICEUI.toggleAudioOut()` (USB-Audio).
+
+## UX-System (Runde 9, v2.8)
+
+- **Zwei Orte, zwei Wörter:** KO-LAB | K.O. II überall (Ausnahme Tonausgabe: LAUTSPRECHER | K.O. II). Nie GERÄT, COMPUTER, KL im UI.
+- **Genau eine `.primary`** (orange) sichtbar je Zustand: Display-CTA `#k2Primary` (VERBINDEN / SAMPLES AUF K.O. II LADEN /
+  „n AUF K.O. II LADEN“ im gestapelten Layout), sonst `#koUpload` in der Aktionsleiste `#selBar`. Aktive Segmente = Anthrazit.
+- **Text:** GROSSBUCHSTABEN nur für Labels/Tasten; Erklärtexte `.txt` normal geschrieben, eine Zeile. Tasten/Tabs/Segmente `nowrap`.
+- **Bausteine:** `tokens.css` (`--s*`, `--r*`, `--fs-*` per `clamp`+`cqi`, `--hit` 40 px / 44 px bei `pointer:coarse`, `--nav-h`),
+  `components.css`/`components.ts` (`button`, `setKind`, `seg`, `chip`, `hint`, `emptyState`, `sheet`). `[hidden]` gilt immer (`!important`).
+- **Kopf** (`ui/shell.ts`, `SHELL`): Logo · Tabs K.O. II / BEARBEITEN (= prep + chop, Unterschalter `#editSub`) / SPIELEN / AUFNEHMEN
+  (interne IDs ko2/prep/chop/play/mic bleiben) · Sample-Chip `#curChip` · Statuspille `#statusPill` (nicht verbunden → verbinden,
+  sonst System-Panel) · `?` (`#helpBody`) · `⚙` (`#sysBody`: Port, Verbinden, Upload-Rate, Diagnose, Audio-Ausgabe, Version,
+  Zurücksetzen). `sheet()` hängt die vorhandenen Elemente um → IDs/Listener bleiben. Unter 760 px Tab-Leiste unten (fixed).
+- **Container:** `#viewKo2` (home), `.k2`, `.lib` – `.app` ist **kein** Container (sonst hängen `position:fixed`-Kinder daran).
+  Container-Queries stylen nie den Container selbst. Zweispaltig ab 900 px Container-Breite; Pad-Höhe dann per `FACE.fitPads()`.
+- **Startseite** `ui/home/*` (je < 300 Zeilen); SOUND EDIT einklappbar (`kolab.home.edit`, Standard offen ab 1100 × 860).
+  Onboarding: 3 Karten (`kolab.onboarded`), Kacheln (`kolab.tiles = '0'` = ausgeblendet), Tour erneut über `?`.
+- **Prüfung:** `npm run shots -- <label>` gegen den Simulator (8 Größen × 3 Zustände: kein Querscroll, einzeilige Labels,
+  genau eine Primary im Bild, Falz ab 1280 × 720, 44 px bei Touch). Vor jedem UI-Commit grün halten.
 
 ## Audio-Ausgabe (Runde 6)
 

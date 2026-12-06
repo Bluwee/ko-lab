@@ -4,13 +4,7 @@
    TOUCH-REGEL: touch-action:none NUR auf Knob-Kreisen, aktiven Slice-Markern,
    einzelnen Tasten/Pads. Überall sonst pan-y → Seite bleibt scrollbar (kein Scroll-Trap).
    ===================================================================== */
-:root{
-  --body:#E8E8E3; --page:#D9D9D3; --disp:#111111; --orange:#FF4D00; --orange-d:#B83700;
-  --mid:#C8C8C2; --mid-d:#A6A69F; --anth:#2B2B2B; --anth-d:#0E0E0E; --ink:#1E1E1C; --ink2:#6A6A64;
-  --line:#CFCFC8; --lcd:#EDEDE6; --lcd2:#7A7A74;
-  --mono: ui-monospace, "JetBrains Mono", "IBM Plex Mono", "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
-  --r:12px;
-}
+/* Farben, Abstände, Schriftgrößen: tokens.css */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--page);color:var(--ink);font-family:var(--mono)}
 html{-webkit-text-size-adjust:100%;touch-action:pan-y pinch-zoom}
@@ -18,17 +12,21 @@ html{-webkit-text-size-adjust:100%;touch-action:pan-y pinch-zoom}
 body{min-height:100dvh;text-transform:uppercase;letter-spacing:.04em;padding-bottom:96px;touch-action:pan-y pinch-zoom}
 button{font-family:inherit;color:inherit;text-transform:uppercase;letter-spacing:inherit;cursor:pointer;user-select:none;-webkit-user-select:none}
 button:focus-visible,.knob:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
-.app{max-width:1680px;margin:14px auto;padding:18px;background:var(--body);border-radius:22px;border:1px solid #C9C9C2;overflow-x:clip;touch-action:pan-y pinch-zoom}
+.app{max-width:1680px;margin:var(--s2) auto;padding:clamp(12px,1.4vw,18px);background:var(--body);border-radius:22px;border:1px solid #C9C9C2;overflow-x:clip;touch-action:pan-y pinch-zoom}
+/* .app ist bewusst KEIN Container: container-type macht ein Element zum Bezugsrahmen für position:fixed
+   (untere Tab-Leiste). Container sind .home, .k2 und .lib. */
 
-/* ---------- HEADER ---------- */
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
-.brand{display:flex;align-items:center;gap:14px}
-.logo{font-size:26px;font-weight:800;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
-.logo i{display:inline-block;width:16px;height:16px;background:var(--orange);border-radius:3px}
-.brand-sub{font-size:10px;line-height:1.35;color:var(--ink2);letter-spacing:.12em;border-left:1.5px solid var(--line);padding-left:12px}
-.top-meta{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.tag{font-size:10px;letter-spacing:.12em;padding:5px 9px;border:1.5px solid var(--line);border-radius:6px;color:var(--ink2);white-space:nowrap}
-.tag.hot{border-color:var(--orange);color:var(--orange)}
+/* ---------- KOPF (Runde 9): eine Zeile – Logo · Tabs · Sample · Statuspille · ? · ⚙ ---------- */
+.top{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s3);min-width:0}
+.logo{font-size:var(--fs-xl);font-weight:800;letter-spacing:.02em;display:flex;align-items:center;gap:10px;white-space:nowrap;flex:0 0 auto}
+.logo i{display:inline-block;width:.6em;height:.6em;background:var(--orange);border-radius:3px}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:var(--s2);min-width:0}
+.cur-chip{border:none;background:transparent;min-height:var(--hit);max-width:220px;padding:0 var(--s2);font-size:var(--fs-xs);font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cur-chip:hover{color:var(--ink)}
+.subnav{display:none;margin-bottom:var(--s3)}
+body.tab-prep .subnav,body.tab-chop .subnav{display:flex}
+.subnav .pseg button{min-width:110px}
+.sel{min-height:var(--hit)}
 
 /* ---------- DISPLAY ---------- */
 .display{background:var(--disp);border-radius:14px;padding:14px 16px 12px;color:var(--lcd);box-shadow:0 0 0 6px #D0D0C9}
@@ -194,10 +192,10 @@ button:focus-visible,.knob:focus-visible{outline:2px solid var(--orange);outline
 .drop small{display:block;font-size:11px;color:var(--lcd);margin-top:10px;letter-spacing:.1em}
 
 /* ---------- TABS (Runde 2) ---------- */
-.tabs{display:flex;gap:4px;background:var(--mid-d);padding:4px;border-radius:12px}
-.tab{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:none;border-radius:9px;background:var(--mid);font-size:12px;font-weight:800;letter-spacing:.1em}
-.tab.on{background:var(--orange);color:#fff}
-.tab.on .led{background:#fff;box-shadow:none}
+.tabs{display:flex;gap:4px;background:var(--mid-d);padding:4px;border-radius:12px;min-width:0}
+.tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--hit);padding:0 clamp(8px,1.2vw,18px);border:none;border-radius:9px;background:var(--mid);font-size:var(--fs-s);font-weight:800;letter-spacing:.08em}
+.tab.on{background:var(--anth);color:#fff}
+.tab.on .led{background:var(--orange);box-shadow:0 0 6px rgba(255,77,0,.8)}
 .view{display:none;min-width:0}
 body.tab-prep #viewPrep,body.tab-chop #viewChop,body.tab-play #viewPlay,body.tab-mic #viewMic,body.tab-ko2 #viewKo2{display:block}
 body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
@@ -280,14 +278,22 @@ body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
   .tp-keys .key.big{flex:1}
   .d-foot{grid-template-columns:minmax(0,1fr)} .d-status{text-align:left}
   .chop-ctrl{grid-template-columns:minmax(0,1fr)}
-  .top{flex-wrap:wrap} .tabs{order:3;width:100%} .tab{flex:1;justify-content:center;padding:0 8px}
   .key.rec{margin-left:0;flex:1}
 }
 @media (max-width:600px){
   .app{margin:0;border-radius:0;padding:12px}
   .rack{grid-template-columns:minmax(0,1fr)} .presets{grid-template-columns:repeat(3,minmax(0,1fr))}
   .d-head{flex-direction:column;align-items:flex-start} .d-chips{justify-content:flex-start}
-  .brand-sub{display:none}
+}
+/* Kopf/Navigation (einzige Viewport-Queries für das Grundgerüst) */
+@media (max-width:1240px){ .cur-chip{display:none} }
+@media (max-width:1100px){ .pill .long{display:none} .pill .short{display:inline} .tab .led{display:none} }
+@media (max-width:759px){
+  :root{--nav-h:calc(60px + env(safe-area-inset-bottom))}
+  body{padding-bottom:calc(var(--nav-h) + 24px)}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;border-radius:0;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 0 var(--mid-d)}
+  .tab{flex:1 1 0;min-width:0;padding:0 4px;font-size:10.5px;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis}
+  .logo{font-size:20px}
 }
 @media (pointer:coarse){
   .knob svg{width:70px;height:70px}
