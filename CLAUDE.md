@@ -93,7 +93,7 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
 
 ## Roadmap
 
-> **Vor jeder Coding-Runde `docs/BACKLOG.md` lesen.** Dort steht das priorisierte Nutzerfeedback (Praxistest 05.12.2026):
+> **Vor jeder Coding-Runde `docs/RUNDEN.md` (detaillierter Rundenplan, Reihenfolge verbindlich) und `docs/BACKLOG.md` lesen.** Dort steht das priorisierte Nutzerfeedback (Praxistest 05.12.2026):
 > P1 Mehrfachauswahl & Massen-Aktionen in der Sample-Liste · P2 eigene Kategorien & Slot-Bereiche · P3 dauerhaftes Sound-Design
 > (ENV, Pan, „Als neues Sample speichern“ + Persistenz) · P4 128 MB & OS-2.5-Sampleraten (26,25 / 32 kHz) · P5 Recherche K.O. II als USB-Audio-Ausgang.
 > Backlog-Punkte haben Vorrang vor den Punkten unten, außer der Nutzer sagt etwas anderes.

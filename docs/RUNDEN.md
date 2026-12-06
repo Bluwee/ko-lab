@@ -1,0 +1,225 @@
+# KO-LAB – Rundenplan (Stand 06.12.2026)
+
+> Für Claude Code. **Eine Runde = ein abgeschlossener, getesteter, gepushter Stand.** Nicht vorgreifen, nicht mischen.
+> Reihenfolge: **Runde 5 → Runde 6 → Runde 7.** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
+> Bereits angefangene Arbeit an Ordnern/Kits liegt auf einem eigenen Branch und wird in **Runde 7** fortgesetzt.
+> Ergänzt `docs/BACKLOG.md` (Nutzerfeedback). `CLAUDE.md`-Regeln gelten weiter (Shared DSP, Touch, SysEx).
+
+## Ablauf jeder Runde
+
+1. `git pull`, diese Datei + `CLAUDE.md` lesen, nur die aktuelle Runde umsetzen.
+2. Diagnose zuerst, wo die Runde es verlangt – erst Ursache belegen, dann fixen.
+3. `npx tsc --noEmit` fehlerfrei, `npm run build` grün.
+4. Simulator-Test (siehe unten) für alles, was SysEx berührt.
+5. Commit pro Runde (`KO-LAB v2.x: …`), push auf `main`, `CLAUDE.md` + diese Datei (Status-Zeile) aktualisieren.
+6. Abnahme am Gerät durch den Nutzer anhand der **Abnahme-Checkliste** der Runde. Erst danach nächste Runde.
+
+**Während der Nutzer am Gerät testet:** Claude Code spricht den K.O. II nie selbst an (kein WebMIDI-Browser, kein Skript).
+Unter Windows kann immer nur **ein** Programm einen MIDI-Port öffnen.
+
+### Simulator
+
+`tools/ko2sim.js` = Fake-EP-133 nach Spezifikation (überschreibt `navigator.requestMIDIAccess`, Log in `window.__SIM`).
+In Runde 5 als Dev-Hook einbauen: nur bei `import.meta.env.DEV` **und** URL-Parameter `?ko2sim`, per dynamischem
+Import vor dem ersten MIDI-Zugriff. Nie im Production-Build. Simulator um die Fehlerfälle der jeweiligen Runde erweitern
+(Flags am `__SIM`-Objekt, z. B. `__SIM.outName`, `__SIM.busy`, `__SIM.noGreet`).
+
+---
+
+## Runde 5 · K.O. II zuverlässig verbinden (Windows) · GERÄT NÖTIG · Status: offen
+
+**Befund (06.12.):** Live-Seite, Chrome/Windows, Tab K.O. II → VERBINDEN → „K.O. II NICHT GEFUNDEN“.
+Die Meldung kommt aus `ui/device.ts` (`connect()`, 400-ms-Timeout), wenn `KO2.client` fehlt. Das passiert bei **drei
+verschiedenen** Ursachen, die heute nicht unterschieden werden:
+
+| Hypothese | Mechanismus im Code | Beleg über |
+|---|---|---|
+| H1 Kein Eingang mit EP-133-Namen | `DRIVERS.find(d => d.match(input))` trifft `ko2Driver` nie | Port-Liste |
+| H2 Eingang ja, Ausgang nicht zugeordnet | `findOutput()` vergleicht Namen **exakt**; Windows benennt Ein-/Ausgang teils verschieden (`MIDIIN2 (EP-133)` / `MIDIOUT2 (EP-133)`, Windows-MIDI-Services: Suffixe) → `output = null` → `attachPort()` bricht **still** ab | Port-Liste |
+| H3 Port belegt | Windows-MIDI ist exklusiv. Offizielles Sample-Tool, zweiter KO-LAB-Tab, DAW, Update-Utility | `port.open()` wirft `InvalidAccessError` |
+
+### 5.1 Diagnose-Panel (zuerst bauen, dann mit dem Nutzer auswerten)
+
+- Im K.O.-II-Tab einklappbarer Bereich **PORTS**: alle MIDI-Ein- und -Ausgänge mit `name`, `manufacturer`, `state`,
+  `connection`, zugeordnetem Treiber und gefundenem Gegenstück (Ein-↔Ausgang).
+- Knopf **DIAGNOSE KOPIEREN** → JSON in die Zwischenablage: Ports (wie oben), `sysexEnabled`, `navigator.userAgent`,
+  `KO2.state`, `KO2.lastError`, GREET-Antwort, letzte 20 SysEx-Frames (Hex, je max. 48 Byte, Richtung + Zeitstempel).
+  Ringpuffer dafür in `Ko2Client` (nur Metadaten, kein Audio).
+
+### 5.2 Port-Zuordnung robust machen (`midi/manager.ts`)
+
+- `normPortName(n)`: Windows-Hüllen entfernen (`/^MIDI(IN|OUT)\d*\s*\((.*)\)$/i` → Inhalt), Suffixe in Klammern
+  (`(MIDI 1.0 …)`, `Port 1` o. ä.) und Leerraum normalisieren, lowercase.
+- `findOutput(input)`: 1) gleicher Name + Hersteller, 2) gleicher Name, 3) gleicher **normalisierter** Name,
+  4) nur für K.O. II: einziger Ausgang mit `isKo2Port(name)`. Bei mehreren Kandidaten den mit gleichem `manufacturer`.
+- `ko2Driver.match` prüft zusätzlich `manufacturer` (`/teenage/i`) als Fallback, falls der Name nichts Erkennbares enthält.
+
+### 5.3 Ports explizit öffnen + Zustände trennen (`midi/ko2Device.ts`, `ui/device.ts`)
+
+- Beim Anhängen `await input.open(); await output.open()` in `try/catch`. `InvalidAccessError` → Zustand **`busy`**.
+- Neue Zustände statt eines Sammel-„nicht gefunden“:
+  `noport` (kein EP-133 in der Liste) · `nooutput` (Eingang ohne Ausgang) · `busy` (Port belegt) · `nosysex` ·
+  `noanswer` (keine GREET-Antwort) · `ready` · `busy-op` (Vorgang läuft, bisher `busy`) · `wedged`.
+- Meldungen (kurz, technisch, deutsch, UPPERCASE):
+  - `noport`: K.O. II NICHT IN DER MIDI-LISTE · USB-C-DATENKABEL (KEIN LADEKABEL) · GERÄT EIN · ANDEREN USB-PORT
+  - `nooutput`: EP-133-EINGANG OHNE AUSGANG · DIAGNOSE KOPIEREN UND SENDEN
+  - `busy`: PORT BELEGT · SAMPLE-TOOL, ZWEITEN KO-LAB-TAB ODER DAW SCHLIESSEN, DANN NEU VERBINDEN
+  - `noanswer`: K.O. II ANTWORTET NICHT · GERÄT AUS/EIN, NEU VERBINDEN
+- Den 400-ms-Timeout in `DEVICEUI.connect()` ersetzen: Ergebnis kommt aus dem tatsächlichen Verbindungsablauf (Promise).
+
+### 5.4 GREET-Handshake (laut Spezifikation vor FILE INIT)
+
+- `Ko2Client.greet()`: Befehl `0x01`, leerer Body. Antwort = Packed7-String `key:value;key:value` (u. a. `product`,
+  `sku`, `os_version`, `serial`). Parsen → `KO2.info`. Timeout 1500 ms → `noanswer`.
+- Reihenfolge beim Verbinden: open → GREET → FILE INIT → LIST.
+- Kopfzeile zeigt `EP-133 · OS 2.5.x · VERBUNDEN`. `os_version` wird in Runde 6 (USB-Audio ab OS 2.5) gebraucht.
+- Seriennummer nur intern (Diagnose-JSON kürzen auf letzte 4 Zeichen).
+
+### 5.5 Hot-Plug
+
+- `statechange`: Kabel ab → `search`, Kabel dran → automatisch neu verbinden (inkl. GREET), sofern SysEx-Recht da ist.
+- Kein automatischer Neuversuch nach `wedged` (Regel aus `CLAUDE.md` bleibt).
+
+### Tests (Simulator)
+
+Ausgangsname abweichend (`MIDIOUT2 (EP-133)`) → verbindet · `open()` wirft → `busy` · keine GREET-Antwort → `noanswer` ·
+GREET ok → Kopfzeile mit OS-Version · Kabel ab/an → `search` → `ready` · alle Runde-4-Abläufe weiter grün.
+
+### Abnahme am Gerät
+
+1. Sample-Tool geschlossen, ein KO-LAB-Tab → VERBINDEN → innerhalb 2 s `EP-133 · OS … · VERBUNDEN`.
+2. Sample-Tool in zweitem Tab offen → Meldung `PORT BELEGT`.
+3. USB ab/an → verbindet sich selbst neu.
+4. Danach Runde-4-Test: Liste, Namen, ▶, 1 Upload nach 900–999, Zurückholen, Umbenennen, Löschen.
+   Upload-Dauer messen (6 Starter-Kit-Samples + 1 Loop) und hier unter „Messwerte“ eintragen.
+
+---
+
+## Runde 6 · Audio-Ein- und -Ausgabe · GERÄT NÖTIG (USB-Audio) · Status: offen
+
+**Befund (06.12.):** Ausgabe geht immer auf die Standard-Lautsprecher, keine Auswahl. MIC-Eingang funktioniert nicht
+(genaues Fehlerbild zuerst per Diagnose aus 6.2 klären). Seit **OS 2.5** ist der K.O. II ein class-compliant
+USB-Audio-Gerät (Stereo rein und raus) – Windows bringt den Treiber mit.
+
+### 6.1 Ausgabegerät wählen (`audio/engine.ts`, neues `audio/output.ts`, UI in der Kopf-/Statusleiste)
+
+- Feature-Erkennung: `'setSinkId' in AudioContext.prototype` (Chrome/Edge ≥ 110). Ohne Unterstützung Auswahl ausblenden.
+- Liste: `enumerateDevices()` → `kind === 'audiooutput'`. **Namen gibt Chrome erst nach einer Mikrofon-Freigabe heraus**
+  → Knopf `NAMEN FREIGEBEN`: kurz `getUserMedia({ audio: true })`, Tracks sofort stoppen, Liste neu laden.
+- Auswahl wirkt auf den **einen** Live-`AudioContext` (Vorschau, Pads, Keys, SEQ, Count-In) per
+  `await ctx.setSinkId(id)`. Offline-Renders bleiben unberührt (Shared-DSP-Regel unverändert).
+- Umschalten nur mit kurzem Ausblenden des Master-Gains (20 ms), sonst Knackser.
+- Speichern in `localStorage` (`kolab.audio`: `deviceId` + `label`). Beim Start per ID, sonst per Label wiederfinden.
+- `devicechange`: Gerät weg → zurück auf Standard + Statusmeldung; Gerät wieder da → automatisch zurückwechseln.
+- Anzeige `OUT: <NAME> · <LATENZ> MS` (`ctx.baseLatency + ctx.outputLatency`).
+
+### 6.2 MIC-Eingang reparieren (`mic/input.ts`, `ui/mic.ts`)
+
+Zuerst Diagnose im MIC-Tab (einklappbar, wie 5.1): ausgewähltes Gerät, `track.getSettings()` (`deviceId`,
+`sampleRate`, `channelCount`, `echoCancellation` …), `ctx.state`, Fehlername der letzten `getUserMedia`-Ausnahme,
+Liste aller `audioinput`-Geräte. Dann die bekannten Fehlerquellen beheben:
+
+- **Veraltete Geräte-ID** (nach Neu-Einstecken): `OverconstrainedError` bei `{ exact: id }` → per Label neu suchen,
+  sonst Standardgerät + Hinweis. Heute wird daraus fälschlich „KEIN MIKROFON GEFUNDEN“.
+- **AudioContext angehalten:** Automatisches Wiederöffnen beim Tab-Wechsel ist keine Nutzergeste → `ctx.state`
+  bleibt `suspended`, Pegel tot. Dann sichtbarer Knopf `TIPPEN ZUM AKTIVIEREN` statt stiller Nulllinie.
+- **Pegelanzeige sofort** nach dem Öffnen, nicht erst beim Aufnehmen (Beweis, dass Signal ankommt).
+- **Windows-Datenschutz blockiert** (`NotAllowedError` trotz Chrome-Freigabe) → Meldung mit Pfad:
+  `EINSTELLUNGEN → DATENSCHUTZ UND SICHERHEIT → MIKROFON → MIKROFONZUGRIFF + DESKTOP-APPS ZUGRIFF ERLAUBEN`.
+- **Chrome blockiert** → Meldung mit Pfad: `SCHLOSS-SYMBOL IN DER ADRESSLEISTE → WEBSITE-EINSTELLUNGEN → MIKROFON → ZULASSEN`.
+- Kein `sampleRate`-Constraint setzen (Chrome resampelt auf die Kontext-Rate); Stereo bleibt `ideal: 2`.
+
+### 6.3 K.O. II als USB-Audio-Gerät
+
+- Erkennung: Label passt auf `/EP-?133|K\.?\s?O\.?\s?II/i` in `audioinput`/`audiooutput` → Kennzeichnung `K.O. II`
+  im Dropdown. Fehlt das Gerät und `KO2.info.os_version < 2.5` → Hinweis `USB-AUDIO AB OS 2.5`.
+- K.O.-II-Tab: Schalter `WIEDERGABE ÜBER K.O. II` (setzt 6.1 auf das K.O.-II-Ausgabegerät).
+- MIC-Tab: Schnellwahl `VOM K.O. II AUFNEHMEN` (Eingang = K.O. II, Gain 0 dB, Count-In aus). Der Feedback-Schutz
+  bleibt: kein Monitoring über Lautsprecher.
+- **Pattern sampeln (optional, wenn Zeit):** `PATTERN AUFNEHMEN · n TAKTE` sendet über den MIDI-Ausgang
+  `0xFA` (Start) zum Aufnahmebeginn und `0xFC` (Stop) nach `n · 4 · 60 / BPM` s + 1 s Ausklang. Anfang per
+  Onset-Erkennung auf den ersten Transienten (Fenster 150 ms) schneiden, Ausklang wie beim SEQ-Bounce auf den
+  Anfang falten → `Sample.loop = true`, neutrale `INIT_SETTINGS`. Setzt voraus, dass der K.O. II auf MIDI-Clock
+  hört (Geräteeinstellung – vor dem Bau am Gerät prüfen und hier dokumentieren).
+
+### Abnahme am Gerät
+
+1. Ausgabe auf Kopfhörer/K.O. II umschalten, Pads + SEQ klingen dort, Umschalten ohne Knacken.
+2. USB ab/an → Rückfall auf Standard, danach Rückkehr.
+3. MIC: Pegel bewegt sich sofort nach dem Öffnen; Aufnahme vom Laptop-Mikro und vom K.O. II funktioniert.
+4. Windows zeigt den K.O. II unter `Einstellungen → System → Sound` bei Ausgabe und Eingabe (Ergebnis hier notieren).
+
+---
+
+## Runde 7 · Bibliothek, Ordner & Kits mit 1-Klick-Wechsel auf den K.O. II · Status: begonnen (Branch)
+
+**Nutzerwunsch (06.12.):** Eigene Ordner wie „Drill“, „Reggae“ – frei benennbar. Klick auf einen Ordner lädt dessen
+Samples als Kit direkt auf den K.O. II, um schnell zwischen Kits zu wechseln. Deckt Backlog P1 (Mehrfachauswahl in der
+Sample-Liste), P2 (eigene Kategorien/Slot-Bereiche) und den Persistenz-Teil von P3 ab.
+
+### Festgelegte Entscheidungen
+
+- **Ordner = Kit.** Ein Sample kann in mehreren Ordnern liegen. Löschen eines Ordners löscht keine Samples.
+- **Wechselbereich:** Standard **Slots 700–799**, gemeinsam für alle Kits. Pro Kit einstellbar (Start-Slot,
+  max. Anzahl). Kits überschreiben nur ihren Bereich – Werks-Samples und alles außerhalb bleiben unangetastet.
+- **Nur eigene Slots ersetzen/löschen:** KO-LAB merkt sich, welche Slots es selbst geschrieben hat. Liegt im
+  Bereich ein fremdes Sample, wird es nie ohne ausdrückliche Rückfrage überschrieben.
+- **Projekte:** Projekte auf dem K.O. II zeigen auf Slot-Nummern. Kit-Wechsel ändert den Klang jedes Projekts, das den
+  Bereich nutzt (gewollt: ein Projekt spielt jedes Kit). Einmaliger Hinweis beim ersten Kit-Wechsel.
+
+### 7.1 Persistenz (`state/db.ts`, IndexedDB `kolab`, Version 1)
+
+- Stores: `samples` (id, name, settings, loop, createdAt, Audio als Float32 pro Kanal + `sampleRate`),
+  `kits` (id, name, sampleIds in Reihenfolge, slotStart, slotMax, createdAt),
+  `renders` (Schlüssel = Hash, 16-Bit-PCM für den Upload, Rate, Kanäle),
+  `device` (Seriennummer aus GREET → `{ slot: { sampleId, hash, kitId } }`).
+- `navigator.storage.persist()` beim ersten Speichern anfragen; Speicherbelegung (`storage.estimate()`) anzeigen.
+- Speichern entprellt (500 ms) bei jeder Änderung; Laden beim Start vor dem ersten Rendern der Liste.
+- Hash = SHA-256 (`crypto.subtle`) über Quell-Audio + `settingsHash` + Upload-Rate.
+
+### 7.2 Mehrfachauswahl in der Sample-Liste (Backlog P1)
+
+- `Selection<T>` aus `ui/device.ts` in ein eigenes Modul auslagern und in der Sample-Liste wiederverwenden:
+  Antippen, Shift-Bereich, Strg+A, Entf, Esc. Massen-Aktionen: löschen, in Ordner legen, aus Ordner nehmen, Vorlage anwenden.
+- Touch: Auswahl-Modus per langem Druck (500 ms), danach Antippen = umschalten. Touch-Regeln aus `CLAUDE.md` beachten.
+
+### 7.3 Ordner-UI (PREP-Tab, über der Sample-Liste)
+
+- Leiste mit `ALLE` + Ordnern als `.seg`-Tasten, `+ ORDNER`, Umbenennen (Doppeltipp / ✎), Löschen (Rückfrage).
+- Aktiver Ordner filtert die Liste. Zähler pro Ordner, Gesamtgröße beim Upload-Rate-Rendering.
+- Pro Ordner Knopf **AUF K.O. II** (orange, Hauptaktion) und Anzeige, ob dieses Kit gerade auf dem Gerät liegt.
+
+### 7.4 Kit-Wechsel auf den K.O. II (`midi/kitSync.ts`, nutzt `KO2`)
+
+1. Plan: Samples des Kits in Reihenfolge → Slots `slotStart …`. Prüfen, dass alles in den Bereich passt.
+2. Vorrendern über `renderSample` (wie Export/Upload) mit Cache in `renders` → Wechsel kostet danach nur Transferzeit.
+3. Abgleich mit `device`-Map: unverändert (gleicher Hash) → überspringen; geändert/neu → hochladen;
+   eigene Slots im Bereich, die das neue Kit nicht braucht → löschen.
+4. Rückfrage mit Zusammenfassung: `ERSETZT 12 · NEU 3 · LÖSCHT 2 · UNVERÄNDERT 5 · CA. 40 S`. Dauer aus gemessenem
+   Durchsatz (Bytes/s der letzten Uploads in `localStorage`, Startwert aus den Runde-5-Messwerten).
+5. Ausführung seriell über `KO2.run` (ein Zugriff zur Zeit), Fortschritt je Sample, Abbruch zwischen zwei Samples möglich.
+6. Danach `device`-Map aktualisieren, Liste neu lesen, Speicherbalken aktualisieren.
+
+### Tests
+
+Simulator: Kit A laden → Kit B laden (Teilüberschneidung) → nur Differenz übertragen · fremdes Sample im Bereich →
+Rückfrage · Abbruch mitten im Wechsel → konsistente `device`-Map · Reload → Bibliothek, Ordner und Kits sind noch da.
+
+### Abnahme am Gerät
+
+Zwei Kits mit je 8–16 Samples anlegen, mehrmals hin- und herwechseln, Dauer stoppen; im Projekt auf dem K.O. II hören,
+dass die Pads das jeweilige Kit spielen; Werks-Samples unverändert.
+
+---
+
+## Messwerte (vom Gerät, bitte nach Runde 5 eintragen)
+
+| Messung | Wert |
+|---|---|
+| OS-Version (GREET) | – |
+| MIDI-Portnamen Windows (Ein/Aus) | – |
+| Upload 6 Starter-Kit-Samples (Größe / Zeit) | – |
+| Upload 1 Loop (Größe / Zeit) | – |
+| Durchsatz (KB/s) | – |
+| USB-Audio in Windows sichtbar (Aus/Ein) | – |
+| Upload-Rate 32 / 26,25 kHz: Tonhöhe + Länge am Gerät korrekt? (Feature seit 2be1d22) | – |
