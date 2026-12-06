@@ -13,6 +13,8 @@ export class MiniWave {
   private drawnSig = '';
   /** Text, wenn keine Daten da sind (z. B. „WELLENFORM LADEN“) */
   empty = '';
+  /** IN/OUT-Marker (0…1) wie im SOUND EDIT am Gerät, null = keine */
+  marks: { a: number; b: number } | null = null;
 
   constructor(readonly cv: HTMLCanvasElement) { this.g = cv.getContext('2d')!; }
 
@@ -48,7 +50,8 @@ export class MiniWave {
     if (!this.cv.isConnected || !this.cv.offsetParent) return;
     const resized = this.fit();
     if (resized || !this.peaks) this.computePeaks();
-    const sig = `${this.key}|${this.w}x${this.h}|${this.empty}|${pos == null ? '-' : Math.round(pos * this.w)}`;
+    const mk = this.marks ? `${Math.round(this.marks.a * this.w)}-${Math.round(this.marks.b * this.w)}` : '';
+    const sig = `${this.key}|${this.w}x${this.h}|${this.empty}|${mk}|${pos == null ? '-' : Math.round(pos * this.w)}`;
     if (sig === this.drawnSig) return;
     this.drawnSig = sig;
     const { g, w, h, dpr } = this, mid = h / 2;
@@ -65,6 +68,16 @@ export class MiniWave {
     for (let x = 0; x < w; x++) {
       const y0 = mid - p[x * 2 + 1] * amp, y1 = mid - p[x * 2] * amp;
       g.fillRect(x, y0, 1, Math.max(dpr, y1 - y0));
+    }
+    if (this.marks) {
+      const xa = Math.round(this.marks.a * (w - 1)), xb = Math.round(this.marks.b * (w - 1));
+      g.fillStyle = 'rgba(17,17,17,.66)'; g.fillRect(0, 0, xa, h); g.fillRect(xb, 0, w - xb, h);
+      g.fillStyle = '#FF4D00';
+      const lw = Math.max(1, Math.round(1.5 * dpr)), fs = 9 * dpr;
+      g.fillRect(xa, 0, lw, h); g.fillRect(xb - lw, 0, lw, h);
+      g.font = `700 ${fs}px ui-monospace, Menlo, Consolas, monospace`; g.textBaseline = 'top';
+      g.fillRect(xa, 0, 22 * dpr, fs + 4 * dpr); g.fillRect(xb - 28 * dpr, 0, 28 * dpr, fs + 4 * dpr);
+      g.fillStyle = '#111111'; g.textAlign = 'left'; g.fillText('IN', xa + 4 * dpr, 2 * dpr); g.fillText('OUT', xb - 25 * dpr, 2 * dpr);
     }
     if (pos != null && pos >= 0 && pos <= 1) {
       g.fillStyle = '#FF4D00'; g.fillRect(Math.round(pos * (w - 1)), 0, Math.max(1, Math.round(1.5 * dpr)), h);

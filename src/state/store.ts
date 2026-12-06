@@ -21,6 +21,16 @@ export interface ChopState { mode: ChopMode; sens: number; grid: number; markers
 
 export type RegionBuffer = AudioBuffer & { _pk?: number };
 
+/** Wiedergabe-Modus eines Pads (wie am K.O. II) */
+export type PlayMode = 'oneshot' | 'key' | 'legato';
+/**
+ * SOUND EDIT (Runde 8): Wiedergabe-Parameter eines Pads – wirken nur beim Spielen, werden NICHT ins Sample gerechnet
+ * (am Gerät liegen sie im Projekt). IN/OUT ist dagegen der Sample-Trim (`manualTrim`).
+ */
+export interface PadParams { mode: PlayMode; vol: number; pitch: number; attack: number; release: number; pan: number }
+export const PAD_DEFAULT: PadParams = { mode: 'oneshot', vol: 0, pitch: 0, attack: 0, release: 40, pan: 0 };
+export const padOf = (s: Sample): PadParams => s.pad || (s.pad = { ...PAD_DEFAULT });
+
 export interface Sample {
   id: number;
   name: string;
@@ -33,6 +43,8 @@ export interface Sample {
   chop?: ChopState;
   /** nahtloser Loop (Sequencer-Bounce): Export exakt auf Loop-Länge, Ausklang wird an den Anfang gefaltet */
   loop?: boolean;
+  /** SOUND EDIT: Wiedergabe-Parameter (Pads der Startseite) */
+  pad?: PadParams;
   /* interne Caches */
   _prep?: { key: string; buf: AudioBuffer };
   _at?: { thr: number; r: Range };

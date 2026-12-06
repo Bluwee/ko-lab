@@ -147,6 +147,7 @@ export function bindEvents(): void {
       selectSample(STATE.samples[j].id);
     }
   });
+  window.addEventListener('keyup', e => { if (STATE.tab === 'ko2') HOME.keyUp(e); });
   window.addEventListener('keyup', e => { if (STATE.tab === 'play' && PLAY.st.mode === 'keys' && KEY_CODES[e.code] != null) PLAY.noteOff('k' + e.code); });
   window.addEventListener('blur', () => { PLAY.allOff(); releaseActiveKnob(); });
   window.addEventListener('beforeunload', e => { if (STATE.samples.length) { e.preventDefault(); e.returnValue = ''; } });

@@ -332,73 +332,73 @@
             <button class="key sm" id="homeInfoBtn" title="Was kann KO-LAB? (Leiste oben ein-/ausblenden)">INFO</button>
           </div>
         </div>
-        <div class="ko-mem">
-          <div class="mem-lbl">GERÄTESPEICHER</div>
-          <div class="ko-bar" id="koBar"><i class="used"></i><i class="plan"></i></div>
-          <div class="mem-txt" id="koMemTxt">— / 128 MB</div>
-          <div class="pseg" id="koCap"><button data-v="128">128 MB</button><button data-v="64">64 MB</button></div>
-        </div>
         <div class="ko-prog" id="koProg"><div class="ko-prog-bar"><i id="koProgI"></i></div><span id="koProgT"></span></div>
         <div class="home-grid">
+          <!-- LINKS: Web-K.O.-II -->
           <div class="home-face">
             <div class="hf-bar">
               <div class="pseg" id="homeSrc"><button data-v="lab">PADS: KO-LAB</button><button data-v="dev">GERÄT</button></div>
               <div class="hf-page"><button class="key sm" id="homePrev" aria-label="Vorige Seite">◀</button><span class="oct-v" id="homePage">SLOTS 1–12</span><button class="key sm" id="homeNext" aria-label="Nächste Seite">▶</button></div>
+              <div class="pseg" id="homeSpk" title="Wo du die KO-LAB-Pads hörst (K.O. II = USB-Audio, ab OS 2.5)"><button data-v="pc">LAUTSPRECHER: COMPUTER</button><button data-v="ko2">K.O. II</button></div>
             </div>
             <div id="k2Face"></div>
             <div class="hint" id="homeLoadHint"></div>
-            <div class="hint">PAD = SPIELEN (TASTEN 1–9, 0, „.“, ENTER) · KO-LAB-SAMPLE ODER DATEI AUF EIN PAD ZIEHEN = IN DIESEN SLOT LADEN · AUF DEM TABLET: LINKS MARKIEREN, DANN PAD ANTIPPEN</div>
+            <div class="hint">PAD = SPIELEN (TASTEN 1–9, 0, „.“, ENTER) · BANK-REITER RECHTS = GRUPPE D · SAMPLE ODER DATEI AUF EIN PAD ZIEHEN = IN DIESEN SLOT LADEN · TABLET: IN DER LIBRARY MARKIEREN, DANN PAD ANTIPPEN</div>
           </div>
-          <div class="home-foot">
-            <div class="hf-info"><span id="homeInfo"></span><span class="d-status" id="homeStatus">BEREIT</span></div>
-            <canvas id="homeWave" aria-label="Wellenform des ausgewählten Samples"></canvas>
-            <div class="hf-acts">
-              <button class="key dark" id="hwPlay" title="Abspielen (oder Wellenform antippen)">▶ PLAY</button>
-              <button class="key orange" id="hwLoad">WELLENFORM LADEN</button>
-              <button class="key" id="hwRename">UMBENENNEN</button>
-              <button class="key" id="hwPull">ZURÜCKHOLEN</button>
-              <button class="key" id="hwDelete">LÖSCHEN</button>
+          <!-- RECHTS: SAMPLE LIBRARY -->
+          <div class="home-lib" id="homeLib" data-view="dev">
+            <div class="lib-head">
+              <b>SAMPLE LIBRARY</b>
+              <div class="pseg" id="libView"><button data-v="dev">K.O. II</button><button data-v="lab">KO-LAB</button></div>
+              <span class="lib-mem" id="koMemTxt">— / 128 MB</span>
             </div>
-          </div>
-          <div class="ko-col home-lib" id="homeLib">
-            <div class="f-lbl" style="margin-top:0">KO-LAB-BIBLIOTHEK · MARKIEREN UND ÜBERTRAGEN</div>
-            <div class="ko-tools">
-              <button class="key sm" id="koSrcAll">ALLE</button><button class="key sm" id="koSrcNone">KEINE</button>
-              <span class="ko-info" id="koSrcInfo"></span>
+            <div class="ko-mem">
+              <div class="ko-bar" id="koBar"><i class="used"></i><i class="plan"></i></div>
+              <div class="pseg" id="koCap"><button data-v="128">128 MB</button><button data-v="64">64 MB</button></div>
             </div>
-            <div class="ko-list" id="koSrc"></div>
-            <div class="ko-tools hl-add">
-              <button class="key sm" id="homeKit">+ STARTER KIT</button><button class="key sm dark" id="homeImport">+ DATEIEN</button>
-              <span class="ko-info">ODER DATEIEN HIER ABLEGEN · GERÄTESLOT HIERHER ZIEHEN = ZURÜCKHOLEN</span>
+            <!-- Ansicht K.O. II -->
+            <div class="lib-dev">
+              <div class="ko-tools">
+                <button class="key sm" id="koAll">ALLE</button><button class="key sm" id="koNone">KEINE</button>
+                <span class="ko-info" id="koSelInfo"></span>
+              </div>
+              <div class="lib-split">
+                <div class="ko-list" id="koSlots"></div>
+                <div class="lib-tabs" id="koFilter"></div>
+              </div>
+              <div class="ko-acts">
+                <button class="key" id="koNames">NAMEN LADEN</button>
+                <button class="key" id="koRename">UMBENENNEN</button>
+                <button class="key" id="koPull">IN KO-LAB HOLEN</button>
+                <button class="key dark" id="koDelete">LÖSCHEN</button>
+              </div>
+              <div class="hint">ANTIPPEN = MARKIEREN + IM DISPLAY ZEIGEN · DOPPELKLICK = UMBENENNEN · ▶ SPIELT AM GERÄT · ↓ HOLT NACH KO-LAB · ✕ LÖSCHT · SLOT AUF „KO-LAB“ ZIEHEN = ZURÜCKHOLEN</div>
             </div>
-            <div class="f-lbl">2 · ZIEL AUF DEM K.O. II</div>
-            <div class="pseg ko-banks" id="koTargetBank"></div>
-            <div class="ko-target">
-              <label class="ko-start">START-SLOT <input type="number" id="koStart" min="1" max="999" value="700" inputmode="numeric"></label>
-              <button class="tg on" id="koSkip"><span class="led"></span>BELEGTE SLOTS ÜBERSPRINGEN</button>
-            </div>
-            <div class="f-lbl">UPLOAD-SAMPLERATE</div>
-            <div class="pseg ko-banks" id="koRate"></div>
-            <div class="hint" id="koRateHint"></div>
-            <div class="f-lbl">AUDIO ÜBER USB</div>
-            <button class="tg" id="koAudioOut"><span class="led"></span>WIEDERGABE ÜBER K.O. II</button>
-            <div class="hint" id="koAudioHint"></div>
-            <div class="ko-plan" id="koPlan"></div>
-            <button class="key orange wide" id="koUpload">AUF DEN K.O. II ÜBERTRAGEN</button>
-          </div>
-          <div class="ko-col home-dev">
-            <div class="f-lbl" style="margin-top:0">AUF DEM K.O. II</div>
-            <div class="pseg ko-banks" id="koFilter"></div>
-            <div class="ko-tools">
-              <button class="key sm" id="koAll">ALLE</button><button class="key sm" id="koNone">KEINE</button>
-              <span class="ko-info" id="koSelInfo"></span>
-            </div>
-            <div class="ko-list" id="koSlots"></div>
-            <div class="ko-acts">
-              <button class="key" id="koNames">NAMEN LADEN</button>
-              <button class="key" id="koRename">UMBENENNEN</button>
-              <button class="key" id="koPull">IN KO-LAB HOLEN</button>
-              <button class="key dark" id="koDelete">LÖSCHEN</button>
+            <!-- Ansicht KO-LAB -->
+            <div class="lib-lab">
+              <div class="ko-tools">
+                <button class="key sm" id="koSrcAll">ALLE</button><button class="key sm" id="koSrcNone">KEINE</button>
+                <span class="ko-info" id="koSrcInfo"></span>
+              </div>
+              <div class="ko-list" id="koSrc"></div>
+              <div class="ko-tools hl-add">
+                <button class="key sm" id="homeKit">+ STARTER KIT</button><button class="key sm dark" id="homeImport">+ DATEIEN</button>
+                <span class="ko-info">ODER DATEIEN HIER ABLEGEN</span>
+              </div>
+              <div class="f-lbl">ZIEL AUF DEM K.O. II</div>
+              <div class="pseg ko-banks" id="koTargetBank"></div>
+              <div class="ko-target">
+                <label class="ko-start">START-SLOT <input type="number" id="koStart" min="1" max="999" value="700" inputmode="numeric"></label>
+                <button class="tg on" id="koSkip"><span class="led"></span>BELEGTE SLOTS ÜBERSPRINGEN</button>
+              </div>
+              <div class="f-lbl">UPLOAD-SAMPLERATE</div>
+              <div class="pseg ko-banks" id="koRate"></div>
+              <div class="hint" id="koRateHint"></div>
+              <div class="f-lbl">AUDIO ÜBER USB</div>
+              <button class="tg" id="koAudioOut"><span class="led"></span>WIEDERGABE ÜBER K.O. II</button>
+              <div class="hint" id="koAudioHint"></div>
+              <div class="ko-plan" id="koPlan"></div>
+              <button class="key orange wide" id="koUpload">AUF DEN K.O. II ÜBERTRAGEN</button>
             </div>
           </div>
         </div>

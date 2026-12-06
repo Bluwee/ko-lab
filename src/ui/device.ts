@@ -7,7 +7,7 @@ import { copyText } from './clip';
 import { OUTPUT } from '../audio/output';
 import { KO2, KO2_BANKS, bankOf } from '../midi/ko2Device';
 import { MIDI } from '../midi/manager';
-import { KO2_RATES, ko2RateLabel, type Ko2Rate } from '../midi/ko2Sysex';
+import { KO2_RATES, ko2RateLabel, type Ko2Rate, type Ko2SampleMeta, type Ko2Slot } from '../midi/ko2Sysex';
 import { bus, status } from '../state/bus';
 import { STATE } from '../state/store';
 import { estimateExport } from './app';
@@ -37,7 +37,7 @@ export const DEVICEUI = {
   dev: new Selection<number>(),     // Slot-Nummern auf dem Gerät
   filter: -1 as number,             // -1 = alle Bänke, sonst Index in KO2_BANKS
   skip: true,
-  sigSrc: '', sigDev: '',
+  sigSrc: '', sigDev: '', sigFilter: '',
 
   build(): void {
     $('#koTargetBank').innerHTML = KO2_BANKS.map((b, i) => `<button data-v="${i}">${b.label}<small>${b.from}–${b.to}</small></button>`).join('');
@@ -69,6 +69,10 @@ export const DEVICEUI = {
       const t = e.target as Element;
       const play = t.closest<HTMLElement>('[data-play]');
       if (play) { e.stopPropagation(); void KO2.audition(+play.dataset.play!); return; }
+      const one = t.closest<HTMLElement>('[data-pull1]');
+      if (one) { e.stopPropagation(); void KO2.pull([+one.dataset.pull1!]); return; }
+      const del = t.closest<HTMLElement>('[data-del]');
+      if (del) { e.stopPropagation(); void this.deleteOne(+del.dataset.del!); return; }
       const row = t.closest<HTMLElement>('.ko-row[data-slot]'); if (!row) return;
       this.dev.click(+row.dataset.slot!, this.visibleSlots(), (e as MouseEvent).shiftKey); bus.dirty = true;
     });
@@ -186,6 +190,25 @@ export const DEVICEUI = {
     this.sigDev = ''; bus.dirty = true;
   },
 
+  async deleteOne(slot: number): Promise<void> {
+    const s = KO2.occupied(slot); if (!s) return;
+    if (!window.confirm(`Slot ${slot} „${(s.name || '').replace(/\.pcm$/i, '')}“ ENDGÜLTIG vom K.O. II löschen?
+
+Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt sich nicht rückgängig machen.`)) return;
+    await KO2.remove([slot]);
+    this.dev.prune(KO2.slots.map(x => x.slot));
+    this.sigDev = ''; bus.dirty = true;
+  },
+
+  /** Länge eines Slots, sobald Metadaten oder Wellenform bekannt sind */
+  slotSec(slot: number, bytes: number): number | null {
+    const w = KO2.waves.get(slot);
+    if (w) return w.buf.duration;
+    const m = (KO2.occupied(slot) as (Ko2Slot & { meta?: Ko2SampleMeta }) | null)?.meta;
+    if (m && Number(m.samplerate)) return bytes / (2 * (m.channels === 2 ? 2 : 1)) / Number(m.samplerate);
+    return null;
+  },
+
   planNow() {
     const start = Number(($('#koStart') as HTMLInputElement).value) || 1;
     const samples = STATE.samples.filter(s => this.src.set.has(s.id));
@@ -194,7 +217,7 @@ export const DEVICEUI = {
 
   async upload(): Promise<void> {
     const plan = this.planNow();
-    if (!plan.length) { status('LINKS ERST KO-LAB-SAMPLES MARKIEREN', 'err', 2500); return; }
+    if (!plan.length) { status('ERST KO-LAB-SAMPLES MARKIEREN', 'err', 2500); return; }
     const repl = plan.filter(p => p.replaces);
     if (repl.length && !window.confirm(`${repl.length} belegte${repl.length > 1 ? '' : 'n'} Slot${repl.length > 1 ? 's' : ''} werden ERSETZT:\n\n${repl.slice(0, 12).map(p => `${p.slot}: ${p.replaces!.name}`).join('\n')}\n\nFortfahren?`)) return;
     if (plan.length < this.src.set.size) status(`NUR ${plan.length} VON ${this.src.set.size} PASSEN BIS SLOT 999`, 'err', 4000);
@@ -266,7 +289,7 @@ export const DEVICEUI = {
       : ko2Out ? 'K.O. II ALS AUDIO-AUSGANG ERKANNT' : 'K.O. II NICHT ALS AUDIO-GERÄT GEFUNDEN · ' + this.audioHint();
     ($('#koUpload') as HTMLButtonElement).textContent = plan.length ? `${plan.length} SAMPLE${plan.length > 1 ? 'S' : ''} AUF DEN K.O. II ÜBERTRAGEN` : 'AUF DEN K.O. II ÜBERTRAGEN';
     // Upload-Plan
-    if (!plan.length) $('#koPlan').innerHTML = this.src.set.size ? 'KEIN FREIER SLOT AB DIESEM START-SLOT' : 'LINKS SAMPLES MARKIEREN, DANN ZIEL-BANK ODER START-SLOT WÄHLEN.';
+    if (!plan.length) $('#koPlan').innerHTML = this.src.set.size ? 'KEIN FREIER SLOT AB DIESEM START-SLOT' : 'OBEN SAMPLES MARKIEREN, DANN ZIEL-BANK ODER START-SLOT WÄHLEN.';
     else {
       const repl = plan.filter(p => p.replaces).length;
       $('#koPlan').innerHTML = `<b>${plan.length}</b> → SLOTS <b>${plan.map(p => p.slot).slice(0, 8).join(', ')}${plan.length > 8 ? ' …' : ''}</b> · CA. <b>${fmtBytes(Math.max(0, planBytes))}</b> · ${ko2RateLabel(KO2.uploadRate)} / 16 BIT`
@@ -275,8 +298,12 @@ export const DEVICEUI = {
     }
     // Filter-Leiste mit Zählern
     const counts = KO2_BANKS.map(b => KO2.slots.filter(s => s.slot >= b.from && s.slot <= b.to).length);
-    $('#koFilter').innerHTML = `<button data-v="-1" class="${this.filter < 0 ? 'on' : ''}">ALLE<small>${KO2.slots.length}</small></button>` +
-      KO2_BANKS.map((b, i) => `<button data-v="${i}" class="${this.filter === i ? 'on' : ''}">${b.label}<small>${counts[i]}</small></button>`).join('');
+    const fsig = this.filter + '|' + counts.join(',') + '|' + KO2.slots.length;
+    if (fsig !== this.sigFilter) {
+      this.sigFilter = fsig;
+      $('#koFilter').innerHTML = `<button data-v="-1" class="${this.filter < 0 ? 'on' : ''}"><b>ALLE</b><small>${KO2.slots.length}</small></button>` +
+        KO2_BANKS.map((b, i) => `<button data-v="${i}" class="${this.filter === i ? 'on' : ''}"><b>${b.label}</b><small>${b.from}–${b.to} · ${counts[i]}</small></button>`).join('');
+    }
     this.renderSrc();
     this.renderDev();
     this.renderDiag();
@@ -295,14 +322,14 @@ export const DEVICEUI = {
     this.sigSrc = sig;
     $('#koSrc').innerHTML = STATE.samples.length
       ? STATE.samples.map((s, i) => `<div class="ko-row${this.src.set.has(s.id) ? ' sel' : ''}" data-id="${s.id}" draggable="true"><span class="ck"></span><span class="sn">${String(i + 1).padStart(2, '0')}</span><span class="nm">${esc(s.name)}</span><span class="sz">≈${fmtBytes(this.estBytes(s.id))}</span><span></span></div>`).join('')
-      : '<div class="ko-empty">NOCH KEINE SAMPLES IN KO-LAB · LINKS IMPORTIEREN ODER STARTER KIT LADEN</div>';
+      : '<div class="ko-empty">NOCH KEINE SAMPLES IN KO-LAB · UNTEN STARTER KIT ODER DATEIEN</div>';
   },
 
   renderDev(): void {
     const vis = new Set(this.visibleSlots());
     this.dev.prune(KO2.slots.map(s => s.slot));
     $('#koSelInfo').textContent = `${this.dev.set.size} MARKIERT`;
-    const sig = KO2.state + '|' + this.filter + '|' + KO2.slots.map(s => s.slot + s.name + s.bytes + (this.dev.set.has(s.slot) ? '*' : '')).join(',');
+    const sig = KO2.state + '|' + this.filter + '|' + KO2.waves.size + '|' + KO2.slots.map(s => s.slot + s.name + s.bytes + ((s as { meta?: unknown }).meta ? 'm' : '') + (this.dev.set.has(s.slot) ? '*' : '')).join(',');
     if (sig === this.sigDev) return;
     this.sigDev = sig;
     if (!KO2.client && !KO2.slots.length) {
@@ -314,7 +341,8 @@ export const DEVICEUI = {
       if (!vis.has(s.slot)) continue;
       const b = bankOf(s.slot).label;
       if (b !== lastBank) { h += `<div class="ko-row bank">${b}</div>`; lastBank = b; }
-      h += `<div class="ko-row${this.dev.set.has(s.slot) ? ' sel' : ''}" data-slot="${s.slot}" draggable="true"><span class="ck"></span><span class="sn">${String(s.slot).padStart(3, '0')}</span><span class="nm">${esc(s.name || '—')}</span><span class="sz">${fmtBytes(s.bytes)}</span><button class="pl" data-play="${s.slot}" title="Am Gerät vorhören" aria-label="Slot ${s.slot} vorhören">▶</button></div>`;
+      const sec = this.slotSec(s.slot, s.bytes);
+      h += `<div class="ko-row dv${this.dev.set.has(s.slot) ? ' sel' : ''}" data-slot="${s.slot}" draggable="true"><span class="ck"></span><span class="sn">${String(s.slot).padStart(3, '0')}</span><span class="nm">${esc((s.name || '—').replace(/\.pcm$/i, ''))}</span><span class="sz">${sec != null ? sec.toFixed(1) + ' S' : ''}</span><span class="sz">${fmtBytes(s.bytes)}</span><button class="pl" data-play="${s.slot}" title="Am Gerät vorhören" aria-label="Slot ${s.slot} vorhören">▶</button><button class="pl" data-pull1="${s.slot}" title="Nach KO-LAB holen" aria-label="Slot ${s.slot} zurückholen">↓</button><button class="pl x" data-del="${s.slot}" title="Vom K.O. II löschen" aria-label="Slot ${s.slot} löschen">✕</button></div>`;
     }
     $('#koSlots').innerHTML = h || '<div class="ko-empty">IN DIESER BANK IST NICHTS BELEGT</div>';
   },

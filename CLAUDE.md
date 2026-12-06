@@ -98,13 +98,27 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
   Im Tab sind Top-Display, Transport und Werkstatt ausgeblendet → Statusmeldungen gehen zusätzlich nach `#homeStatus`.
 - `HOME` (`ui/home.ts`) nutzt `DEVICEUI` (Bibliothek `#koSrc`, Geräteliste `#koSlots`) mit – keine zweite Liste.
 - Pads: Quelle KO-LAB = gerenderter Klang (`renderSample`) direkt auf `ENGINE.out` (Rack ist drin, kein Live-Bus);
-  Quelle GERÄT = `KO2.audition`, gesperrt bei `busy-op`. `FACE_GROUPS` (A–D → Slot-Bereiche) ist der Haken für Runde 8.
+  Quelle GERÄT = `KO2.audition`, gesperrt bei `busy-op`. `FACE_GROUPS` (A–D → Slot-Bereiche) ist der Haken für Runde 9 (D folgt bis dahin dem Bank-Reiter).
 - Drag & Drop: `application/x-kolab-samples` (IDs) auf Pad = Upload in genau diesen Slot (Rückfrage, wenn belegt),
   mehrere = ab Slot, belegte überspringen; `application/x-kolab-slots` auf die Bibliothek = `KO2.pull`. Touch-Ersatz:
   markieren → Pad antippen → Rückfrage. Dateien auf ein Pad = importieren + hochladen.
 - Wellenform: `MiniWave` (Peaks je Spalte, DPR, zeichnet nur bei Änderung). Geräteslots nur auf Knopfdruck lesen
   (`KO2.readWave`, Cache `KO2.waves` je Slot + Dateigröße, verworfen bei Upload/Löschen).
 - Echte Pad-Noten vom K.O. II lösen nie aus: `ko2Driver.onMessage` → `KO2.notePressed` → nur Aufleuchten + Display.
+
+## Startseite im Stil des Sample-Tools + SOUND EDIT (Runde 8)
+
+- Wiedererkennen über Aufbau, nicht Grafik: Web-K.O.-II links (Display mit Wellenform, Infozeile, Aktionen, SOUND EDIT,
+  Gruppen A–D, Pads), SAMPLE LIBRARY rechts (`#libView` K.O. II | KO-LAB, Bank-Reiter `#koFilter` rechts). Kein Logo,
+  kein Name „Sample Tool“. Unter 1024 px gestapelt.
+- Bank-Reiter filtern die Geräteliste **und** legen Gruppe D auf die Bank (`HOME.setBankD`, `kolab.home.bankD`).
+  `KO2_BANKS`-Namen: KICK, SNARE, CYMB, PERC, BASS, MELOD, LOOP, USER 1, USER 2, SFX.
+- **`Sample.pad`** (`PadParams`, `padOf()`): `mode` oneshot/key/legato, `vol`, `pitch`, `attack`, `release`, `pan` –
+  nur Wiedergabe-Parameter der Pads (Stimme: Rate, Gain-Hüllkurve, `StereoPanner`), nie ins Sample gerechnet.
+  **IN/OUT** = `manualTrim` (+ `autoTrim = false`) → geht über `renderSample` in Export und Upload.
+- SOUND EDIT wirkt nur auf KO-LAB-Samples; für Geräteslots ausgegraut (Pad-Parameter liegen am Gerät im Projekt → spätere Runde).
+- KEY/LEGATO brauchen das Loslassen: Pads `pointerup`/`pointercancel`/`lostpointercapture`, Tastatur `HOME.keyUp`.
+- Schalter `LAUTSPRECHER: COMPUTER | K.O. II` = `OUTPUT.choose('')` bzw. `DEVICEUI.toggleAudioOut()` (USB-Audio).
 
 ## Audio-Ausgabe (Runde 6)
 

@@ -26,16 +26,16 @@ export interface Ko2Wave { bytes: number; buf: AudioBuffer; meta: Ko2SampleMeta 
 
 /** Werkseitige Bänke laut Gerät/Sample-Tool (Hunderter-Blöcke) */
 export const KO2_BANKS = [
-  { from: 1, to: 99, label: 'KICKS' },
-  { from: 100, to: 199, label: 'SNARES' },
-  { from: 200, to: 299, label: 'CYMBALS' },
+  { from: 1, to: 99, label: 'KICK' },
+  { from: 100, to: 199, label: 'SNARE' },
+  { from: 200, to: 299, label: 'CYMB' },
   { from: 300, to: 399, label: 'PERC' },
   { from: 400, to: 499, label: 'BASS' },
-  { from: 500, to: 599, label: 'MELODIC' },
-  { from: 600, to: 699, label: 'LOOPS' },
+  { from: 500, to: 599, label: 'MELOD' },
+  { from: 600, to: 699, label: 'LOOP' },
   { from: 700, to: 799, label: 'USER 1' },
   { from: 800, to: 899, label: 'USER 2' },
-  { from: 900, to: 999, label: '900–999' },
+  { from: 900, to: 999, label: 'SFX' },
 ] as const;
 export const bankOf = (slot: number) => KO2_BANKS.find(b => slot >= b.from && slot <= b.to)!;
 
