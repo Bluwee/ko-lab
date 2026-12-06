@@ -7,6 +7,7 @@ import { MIDI } from '../midi/manager';
 import { status } from '../state/bus';
 import { getPath } from '../state/settings';
 import { STATE, addSample, current, holder, type Tab } from '../state/store';
+import { HOME } from './home';
 import { applyToAll, exportBatch, exportCurrent, importFiles, loadStarterKit, onSettingChange, removeSample, selectPreset, selectSample, setTab } from './actions';
 import { UI } from './app';
 import { CHOP } from './chop';
@@ -110,7 +111,7 @@ export function bindEvents(): void {
   window.addEventListener('keydown', e => {
     const tgt = e.target as Element;
     if (tgt.closest && tgt.closest('input,textarea,select')) return;
-    if (STATE.tab === 'ko2' && DEVICEUI.key(e)) return;   // Strg+A / Entf / Esc für die Geräteliste
+    if (STATE.tab === 'ko2' && (HOME.key(e) || DEVICEUI.key(e))) return;   // Pads 1–9/0/./Enter · Strg+A / Entf / Esc
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const onKnob = !!(tgt.closest && tgt.closest('.knob'));
     if (STATE.tab === 'play' && !onKnob && e.code !== 'Space') {

@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
-<body class="tab-prep mic-rec">
+<body class="tab-ko2 mic-rec">
 <div class="app" id="app">
 
   <header class="top">
@@ -24,11 +24,11 @@
       <div class="brand-sub">SAMPLE-WERKSTATT &amp; FX-RACK<br>COMPANION FÜR EP-133 K.O. II</div>
     </div>
     <nav class="tabs" id="tabs" aria-label="Ansicht">
-      <button class="tab on" data-tab="prep"><span class="led"></span>PREP &amp; FX</button>
+      <button class="tab on" data-tab="ko2"><span class="led"></span>K.O. II</button>
+      <button class="tab" data-tab="prep"><span class="led"></span>PREP &amp; FX</button>
       <button class="tab" data-tab="chop"><span class="led"></span>CHOP</button>
       <button class="tab" data-tab="play"><span class="led"></span>PLAY</button>
       <button class="tab" data-tab="mic"><span class="led"></span>MIC</button>
-      <button class="tab" data-tab="ko2"><span class="led"></span>K.O. II</button>
     </nav>
     <div class="top-meta">
       <select class="tag tag-sel" id="outSel" aria-label="Ausgabegerät" title="Ausgabegerät für Vorschau, Pads, Keys, SEQ"></select>
@@ -316,12 +316,20 @@
 
     <!-- ===== K.O. II · GERÄT (USB-C SysEx) ===== -->
     <section class="view" id="viewKo2">
+      <div class="home-intro" id="homeIntro">
+        <div class="hi-blk"><b>WIE IM SAMPLE-TOOL</b><span>SLOTS LESEN · HOCHLADEN · LÖSCHEN · UMBENENNEN · VORHÖREN · ZURÜCKHOLEN · SPEICHER</span></div>
+        <div class="hi-blk hi-more"><b>NUR IN KO-LAB</b><span>
+          <button data-go="prep">FX-RACK</button><button data-go="prep">AUTO-TRIM</button><button data-go="chop">CHOPPER</button><button data-go="pads">PADS &amp; KEYS</button><button data-go="seq">16-STEP-SEQUENCER</button><button data-go="mic">MIC &amp; HUM-TO-MELODY</button><button data-go="kit">STARTER-KIT</button><button data-go="multi">MEHRFACHAUSWAHL</button><button data-go="free">UPLOAD IN FREIE SLOTS</button><button data-go="rate">32/26,25-KHZ-UPLOAD</button><button disabled>KITS (BALD)</button>
+        </span></div>
+        <button class="hi-x" id="homeIntroX" title="Leiste ausblenden" aria-label="Leiste ausblenden">✕</button>
+      </div>
       <div class="vpanel">
         <div class="v-head"><span class="p-id">E</span>K.O. II · GERÄT <span class="v-name" id="koPort">NICHT VERBUNDEN</span>
           <div class="v-r">
             <button class="key sm dark" id="koConnect"><span class="led"></span><span id="koConnectLbl">VERBINDEN</span></button>
             <button class="key sm" id="koRefresh">AKTUALISIEREN</button>
             <button class="key sm" id="koDiagBtn" title="Ports und Diagnose anzeigen (unten im Tab)">DIAGNOSE</button>
+            <button class="key sm" id="homeInfoBtn" title="Was kann KO-LAB? (Leiste oben ein-/ausblenden)">INFO</button>
           </div>
         </div>
         <div class="ko-mem">
@@ -331,14 +339,38 @@
           <div class="pseg" id="koCap"><button data-v="128">128 MB</button><button data-v="64">64 MB</button></div>
         </div>
         <div class="ko-prog" id="koProg"><div class="ko-prog-bar"><i id="koProgI"></i></div><span id="koProgT"></span></div>
-        <div class="ko-grid">
-          <div class="ko-col">
-            <div class="f-lbl" style="margin-top:0">1 · AUS KO-LAB AUSWÄHLEN</div>
+        <div class="home-grid">
+          <div class="home-face">
+            <div class="hf-bar">
+              <div class="pseg" id="homeSrc"><button data-v="lab">PADS: KO-LAB</button><button data-v="dev">GERÄT</button></div>
+              <div class="hf-page"><button class="key sm" id="homePrev" aria-label="Vorige Seite">◀</button><span class="oct-v" id="homePage">SLOTS 1–12</span><button class="key sm" id="homeNext" aria-label="Nächste Seite">▶</button></div>
+            </div>
+            <div id="k2Face"></div>
+            <div class="hint" id="homeLoadHint"></div>
+            <div class="hint">PAD = SPIELEN (TASTEN 1–9, 0, „.“, ENTER) · KO-LAB-SAMPLE ODER DATEI AUF EIN PAD ZIEHEN = IN DIESEN SLOT LADEN · AUF DEM TABLET: LINKS MARKIEREN, DANN PAD ANTIPPEN</div>
+          </div>
+          <div class="home-foot">
+            <div class="hf-info"><span id="homeInfo"></span><span class="d-status" id="homeStatus">BEREIT</span></div>
+            <canvas id="homeWave" aria-label="Wellenform des ausgewählten Samples"></canvas>
+            <div class="hf-acts">
+              <button class="key dark" id="hwPlay" title="Abspielen (oder Wellenform antippen)">▶ PLAY</button>
+              <button class="key orange" id="hwLoad">WELLENFORM LADEN</button>
+              <button class="key" id="hwRename">UMBENENNEN</button>
+              <button class="key" id="hwPull">ZURÜCKHOLEN</button>
+              <button class="key" id="hwDelete">LÖSCHEN</button>
+            </div>
+          </div>
+          <div class="ko-col home-lib" id="homeLib">
+            <div class="f-lbl" style="margin-top:0">KO-LAB-BIBLIOTHEK · MARKIEREN UND ÜBERTRAGEN</div>
             <div class="ko-tools">
               <button class="key sm" id="koSrcAll">ALLE</button><button class="key sm" id="koSrcNone">KEINE</button>
               <span class="ko-info" id="koSrcInfo"></span>
             </div>
             <div class="ko-list" id="koSrc"></div>
+            <div class="ko-tools hl-add">
+              <button class="key sm" id="homeKit">+ STARTER KIT</button><button class="key sm dark" id="homeImport">+ DATEIEN</button>
+              <span class="ko-info">ODER DATEIEN HIER ABLEGEN · GERÄTESLOT HIERHER ZIEHEN = ZURÜCKHOLEN</span>
+            </div>
             <div class="f-lbl">2 · ZIEL AUF DEM K.O. II</div>
             <div class="pseg ko-banks" id="koTargetBank"></div>
             <div class="ko-target">
@@ -354,7 +386,7 @@
             <div class="ko-plan" id="koPlan"></div>
             <button class="key orange wide" id="koUpload">AUF DEN K.O. II ÜBERTRAGEN</button>
           </div>
-          <div class="ko-col">
+          <div class="ko-col home-dev">
             <div class="f-lbl" style="margin-top:0">AUF DEM K.O. II</div>
             <div class="pseg ko-banks" id="koFilter"></div>
             <div class="ko-tools">

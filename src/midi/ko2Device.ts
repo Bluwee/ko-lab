@@ -6,7 +6,23 @@ import { renderSample } from '../audio/render';
 import { bus, status } from '../state/bus';
 import { INIT_SETTINGS, clone } from '../state/settings';
 import { addSample, holder, type Sample } from '../state/store';
-import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, toPcm16, type Ko2FrameLog, type Ko2Rate, type Ko2Slot } from './ko2Sysex';
+import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, toPcm16, type Ko2FrameLog, type Ko2Rate, type Ko2SampleMeta, type Ko2Slot } from './ko2Sysex';
+
+/** 16-Bit-PCM (Little-Endian, interleaved) vom Gerät → AudioBuffer (kontextunabhängig) */
+export function pcmToBuffer(pcm: Uint8Array, ch: number, rate: number): AudioBuffer | null {
+  const frames = Math.floor(pcm.length / (2 * ch));
+  if (!frames) return null;
+  const v = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  const buf = new AudioBuffer({ numberOfChannels: ch, length: frames, sampleRate: rate });
+  for (let c = 0; c < ch; c++) {
+    const d = buf.getChannelData(c);
+    for (let f = 0; f < frames; f++) d[f] = v.getInt16((f * ch + c) * 2, true) / 32768;
+  }
+  return buf;
+}
+
+/** Gelesener Geräteslot (Wellenform-Cache, gültig solange die Dateigröße gleich bleibt) */
+export interface Ko2Wave { bytes: number; buf: AudioBuffer; meta: Ko2SampleMeta }
 
 /** Werkseitige Bänke laut Gerät/Sample-Tool (Hunderter-Blöcke) */
 export const KO2_BANKS = [
@@ -345,6 +361,7 @@ export const KO2 = {
           onProgress: f => { this.progress = { label: `SLOT ${slot} · ${smp.name}`, frac: (i + f) / plan.length }; bus.dirty = true; },
         });
         this.names.set(slot, ko2Name(smp.name));
+        this.waves.delete(slot);
         const entry = { slot, flags: 0, bytes: pcm.length, name: ko2Name(smp.name) };
         this.slots = [...this.slots.filter(s => s.slot !== slot), entry].sort((a, b) => a.slot - b.slot);
         done++;
@@ -363,11 +380,41 @@ export const KO2 = {
         await c.deleteSound(slots[i]);
         done++;
       }
-      for (const s of slots) this.names.delete(s);
+      for (const s of slots) { this.names.delete(s); this.waves.delete(s); }
       this.applyList(await c.listSounds());   // Liste ist maßgeblich
     });
     if (done) status(`${done} SLOT${done > 1 ? 'S' : ''} AUF DEM K.O. II GELÖSCHT`, 'ok', 5000);
     return done;
+  },
+
+  /** Wellenform-Cache pro Slot (nur auf Anforderung gelesen, nie ganze Bänke) */
+  waves: new Map<number, Ko2Wave>(),
+  /** Echte Pad-Drücke am Gerät (nur Anzeige im Web-K.O.-II, kein Auslösen) */
+  padNote: null as ((ch: number, note: number, vel: number) => void) | null,
+  lastNote: null as { ch: number; note: number; t: number } | null,
+  notePressed(ch: number, note: number, vel: number): void {
+    this.lastNote = { ch, note, t: Date.now() };
+    this.padNote?.(ch, note, vel);
+    bus.dirty = true;
+  },
+  wave(slot: number): Ko2Wave | null {
+    const w = this.waves.get(slot), s = this.occupied(slot);
+    if (w && (!s || s.bytes !== w.bytes)) { this.waves.delete(slot); return null; }
+    return w || null;
+  },
+  async readWave(slot: number): Promise<Ko2Wave | null> {
+    const s = this.occupied(slot);
+    if (!s) return null;
+    const w = await this.run('WELLENFORM LADEN', async c => {
+      const meta = await c.getSampleMeta(slot);
+      const pcm = await c.readSound(slot, f => { this.progress = { label: `WELLENFORM SLOT ${slot}`, frac: f }; bus.dirty = true; });
+      const ch = meta.channels === 2 ? 2 : 1, rate = Number(meta.samplerate) || KO2_NATIVE_RATE;
+      const buf = pcmToBuffer(pcm, ch, rate);
+      if (typeof meta.name === 'string' && meta.name) { s.name = meta.name; this.names.set(slot, meta.name); }
+      return buf ? { bytes: s.bytes, buf, meta } : null;
+    });
+    if (w) this.waves.set(slot, w);
+    return w;
   },
 
   async audition(slot: number): Promise<void> { await this.run('VORHÖREN', c => c.audition(slot)); },
@@ -401,14 +448,10 @@ export const KO2 = {
         const meta = await c.getSampleMeta(slot);
         const pcm = await c.readSound(slot, f => { this.progress = { label: `HOLE SLOT ${slot}`, frac: (i + f) / slots.length }; bus.dirty = true; });
         const ch = meta.channels === 2 ? 2 : 1, rate = Number(meta.samplerate) || KO2_NATIVE_RATE;
-        const frames = Math.floor(pcm.length / (2 * ch));
-        if (!frames) continue;
-        const v = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
-        const buf = new AudioBuffer({ numberOfChannels: ch, length: frames, sampleRate: rate });
-        for (let c2 = 0; c2 < ch; c2++) {
-          const d = buf.getChannelData(c2);
-          for (let f = 0; f < frames; f++) d[f] = v.getInt16((f * ch + c2) * 2, true) / 32768;
-        }
+        const buf = pcmToBuffer(pcm, ch, rate);
+        if (!buf) continue;
+        const sl = this.occupied(slot);
+        if (sl) this.waves.set(slot, { bytes: sl.bytes, buf, meta });
         const set = clone(INIT_SETTINGS), hw = holder().settings.workshop;
         set.workshop.rate = hw.rate;
         set.workshop.channel = ch === 1 ? 'mono' : 'stereo';

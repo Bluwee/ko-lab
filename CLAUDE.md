@@ -1,7 +1,8 @@
 # KO-LAB – Projektleitfaden
 
 Sample-Werkstatt, FX-Rack, Chopper, Pads/Keys, 16-Step-Sequencer und Mikrofon-Studio für den **Teenage Engineering EP-133 K.O. II**.
-Beim ersten Öffnen sofort spielbar: 1-Klick-Starter-Kit (6 prozedurale Samples) + Groove-Patterns im SEQ.
+Startansicht ist immer der Tab **K.O. II** (Web-K.O.-II, Bibliothek, Geräteliste, Wellenform). Sofort spielbar: Starter-Kit
+(6 prozedurale Samples) lädt beim Start und liegt auf den Pads; Groove-Patterns im SEQ.
 Vite + TypeScript, installierbare PWA (Android-Tablets), läuft komplett lokal im Browser – auch offline.
 Live: https://bluwee.github.io/ko-lab/ · Referenz der alten Single-File-Version: `archive/legacy_r2.html` (nicht im Build).
 
@@ -29,7 +30,7 @@ Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*.
 | `presets/` | 9 klassische + 3 Hip-Hop/Soul-Presets (`J Dilla Swing Warmth`, `Lo-Fi Tape Loop`, `Crisp Vinyl Snare`) |
 | `midi/` | `manager.ts` (WebMIDI, Hot-Plug, SysEx nur auf Anfrage), `drivers.ts` (K.O. II, Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks), `ko2Sysex.ts` (EP-133-SysEx: packed7, Framing, FILE-Client), `ko2Device.ts` (Geräte-Dienst: Slots, Speicher, Upload/Löschen/Vorhören/Zurückholen) |
 | `mic/` | `input.ts` (Geräteauswahl, Gain, kein Monitoring), `yin.ts` (Pitch 70–1100 Hz), `keyfinder.ts` (Krumhansl-Schmuckler), `hum.ts` (Offline-Melodie-Extraktion), `melody.ts` (Live-Player + Offline-Render), `smf.ts` (SMF Type 0) |
-| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
+| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `home.ts`/`home.css`/`ko2Face.ts`/`miniWave.ts` (Startseite, Runde 7), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
 
 Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur wenn `bus.dirty`), Waveform, Meter, den MIC-Tab und den SEQ-Playhead (`SEQUI.frame()` läuft immer, damit die Playhead-Queue auch in anderen Tabs abgebaut wird).
 
@@ -90,6 +91,20 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
 - **„Port belegt“ gibt es so nicht:** Chrome teilt MIDI-Ports zwischen Tabs, Windows MIDI Services erlaubt mehrere Programme pro Port → `open()` schlägt praktisch nie fehl. Erkennung stattdessen: Web Lock `kolab-ko2` (zweiter KO-LAB-Tab → `busy`/`tab`) und fremde SysEx-Antworten (IDs, die wir nicht gesendet haben → `busy`/`foreign` beim Verbinden nach 400 ms Lauschfenster, Warnung + Sperre im Betrieb). Request-IDs starten zufällig. Ein **untätiges** Sample-Tool ist nicht erkennbar.
 - **Diagnose:** K.O.-II-Tab → PORTS · DIAGNOSE (alle Ports mit Treiber/Gegenstück) und DIAGNOSE KOPIEREN (JSON inkl. der letzten 20 SysEx-Frames aus dem Ringpuffer in `Ko2Client`).
 - **Simulator:** `npm run dev` → `http://localhost:5173/?ko2sim` (optional `&inName=…&outName=…&mf=…&busy=1&noGreet=1&noFile=1`), zur Laufzeit `__SIM.unplug()/plug()`, `__SIM.busy`, `__SIM.wedgeOnDelete`. Nur DEV (`import.meta.env.DEV`), nie im Build; `MIDI.connect()` wartet auf den Simulator (`MIDI.before`), damit im Sim-Test nie echtes WebMIDI angefasst wird. Vor jedem Live-Test am Gerät damit testen.
+
+## Startseite K.O. II (Runde 7)
+
+- Tab `ko2` steht links und ist die Startansicht (`STATE.tab`, `<body class="tab-ko2">`); der letzte Tab wird nicht gemerkt.
+  Im Tab sind Top-Display, Transport und Werkstatt ausgeblendet → Statusmeldungen gehen zusätzlich nach `#homeStatus`.
+- `HOME` (`ui/home.ts`) nutzt `DEVICEUI` (Bibliothek `#koSrc`, Geräteliste `#koSlots`) mit – keine zweite Liste.
+- Pads: Quelle KO-LAB = gerenderter Klang (`renderSample`) direkt auf `ENGINE.out` (Rack ist drin, kein Live-Bus);
+  Quelle GERÄT = `KO2.audition`, gesperrt bei `busy-op`. `FACE_GROUPS` (A–D → Slot-Bereiche) ist der Haken für Runde 8.
+- Drag & Drop: `application/x-kolab-samples` (IDs) auf Pad = Upload in genau diesen Slot (Rückfrage, wenn belegt),
+  mehrere = ab Slot, belegte überspringen; `application/x-kolab-slots` auf die Bibliothek = `KO2.pull`. Touch-Ersatz:
+  markieren → Pad antippen → Rückfrage. Dateien auf ein Pad = importieren + hochladen.
+- Wellenform: `MiniWave` (Peaks je Spalte, DPR, zeichnet nur bei Änderung). Geräteslots nur auf Knopfdruck lesen
+  (`KO2.readWave`, Cache `KO2.waves` je Slot + Dateigröße, verworfen bei Upload/Löschen).
+- Echte Pad-Noten vom K.O. II lösen nie aus: `ko2Driver.onMessage` → `KO2.notePressed` → nur Aufleuchten + Display.
 
 ## Audio-Ausgabe (Runde 6)
 

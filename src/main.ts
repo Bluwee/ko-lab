@@ -3,6 +3,7 @@
    ===================================================================== */
 import './ui/styles.css';
 import './ui/mic.css';
+import './ui/home.css';
 import { ENGINE } from './audio/engine';
 import { bus } from './state/bus';
 import { STATE } from './state/store';
@@ -14,6 +15,7 @@ import { MICUI } from './ui/mic';
 import { PLAY } from './ui/play';
 import { SEQUI } from './ui/seq';
 import { DEVICEUI } from './ui/device';
+import { HOME } from './ui/home';
 import { WAVE } from './ui/wave';
 import { fmtSec } from './ui/dom';
 import { registerServiceWorker } from './pwa';
@@ -36,6 +38,7 @@ function frame(): void {
   if (bus.waveDirty) { bus.waveDirty = false; WAVE.draw(); }
   WAVE.drawMeter();
   if (STATE.tab === 'mic') MICUI.frame();
+  if (STATE.tab === 'ko2') HOME.frame();
   SEQUI.frame(); // Playhead-Queue auch in anderen Tabs abbauen (Sequencer läuft tab-übergreifend)
   requestAnimationFrame(frame);
 }
@@ -46,6 +49,7 @@ PLAY.build();
 SEQUI.build();
 MICUI.build();
 DEVICEUI.build();
+HOME.build();
 bindEvents();
 bindMidi();
 WAVE.init();
@@ -54,3 +58,4 @@ UI.syncControls();
 UI.onTransport();
 requestAnimationFrame(frame);
 registerServiceWorker();
+HOME.autoKit();   // ohne Gerät sofort spielbar: Pads der Startseite spielen das Starter-Kit

@@ -294,7 +294,7 @@ export const DEVICEUI = {
     if (sig === this.sigSrc) return;
     this.sigSrc = sig;
     $('#koSrc').innerHTML = STATE.samples.length
-      ? STATE.samples.map((s, i) => `<div class="ko-row${this.src.set.has(s.id) ? ' sel' : ''}" data-id="${s.id}"><span class="ck"></span><span class="sn">${String(i + 1).padStart(2, '0')}</span><span class="nm">${esc(s.name)}</span><span class="sz">≈${fmtBytes(this.estBytes(s.id))}</span><span></span></div>`).join('')
+      ? STATE.samples.map((s, i) => `<div class="ko-row${this.src.set.has(s.id) ? ' sel' : ''}" data-id="${s.id}" draggable="true"><span class="ck"></span><span class="sn">${String(i + 1).padStart(2, '0')}</span><span class="nm">${esc(s.name)}</span><span class="sz">≈${fmtBytes(this.estBytes(s.id))}</span><span></span></div>`).join('')
       : '<div class="ko-empty">NOCH KEINE SAMPLES IN KO-LAB · LINKS IMPORTIEREN ODER STARTER KIT LADEN</div>';
   },
 
@@ -314,7 +314,7 @@ export const DEVICEUI = {
       if (!vis.has(s.slot)) continue;
       const b = bankOf(s.slot).label;
       if (b !== lastBank) { h += `<div class="ko-row bank">${b}</div>`; lastBank = b; }
-      h += `<div class="ko-row${this.dev.set.has(s.slot) ? ' sel' : ''}" data-slot="${s.slot}"><span class="ck"></span><span class="sn">${String(s.slot).padStart(3, '0')}</span><span class="nm">${esc(s.name || '—')}</span><span class="sz">${fmtBytes(s.bytes)}</span><button class="pl" data-play="${s.slot}" title="Am Gerät vorhören" aria-label="Slot ${s.slot} vorhören">▶</button></div>`;
+      h += `<div class="ko-row${this.dev.set.has(s.slot) ? ' sel' : ''}" data-slot="${s.slot}" draggable="true"><span class="ck"></span><span class="sn">${String(s.slot).padStart(3, '0')}</span><span class="nm">${esc(s.name || '—')}</span><span class="sz">${fmtBytes(s.bytes)}</span><button class="pl" data-play="${s.slot}" title="Am Gerät vorhören" aria-label="Slot ${s.slot} vorhören">▶</button></div>`;
     }
     $('#koSlots').innerHTML = h || '<div class="ko-empty">IN DIESER BANK IST NICHTS BELEGT</div>';
   },

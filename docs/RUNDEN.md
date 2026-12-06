@@ -188,7 +188,7 @@ Liste aller `audioinput`-Geräte. Dann die bekannten Fehlerquellen beheben:
 
 ---
 
-## Runde 7 · Startseite „K.O. II“: Web-K.O.-II, Bibliothek, Wellenform · Status: offen
+## Runde 7 · Startseite „K.O. II“: Web-K.O.-II, Bibliothek, Wellenform · Status: v2.6, Simulator grün · **Abnahme am Gerät offen**
 
 **Nutzerwunsch (06.12.):** Der erste Tab, den man sieht, ist der K.O. II. Er bildet ungefähr das offizielle Sample-Tool
 ab – mit einer Darstellung des Geräts und einer Wellenform –, und der Web-K.O.-II ist **bedienbar**. Gleichzeitig muss
@@ -277,6 +277,31 @@ Display zeigt OS-Version · Pad-Quelle GERÄT → `__SIM.log` enthält `play`-Ei
 Drag & Drop eines KO-LAB-Samples auf Pad 5 → Upload in den richtigen Slot · Wellenform eines Geräteslots laden ·
 Hochformat 800 × 1280: keine horizontale Scrollleiste, Seite scrollt vertikal auch über dem Web-K.O.-II.
 
+### Umsetzung v2.6 (Stand 06.12.)
+
+- Dateien: `ui/home.ts` (Logik), `ui/home.css`, `ui/ko2Face.ts` (`FACE_GROUPS`, `PAD_LABELS`, Markup), `ui/miniWave.ts`.
+  `device.ts` bleibt die eine Geräte-Oberfläche (Bibliothek links, Geräteliste rechts) – nichts doppelt.
+- **Abweichung:** Der Web-K.O.-II ist HTML/CSS statt SVG (ebenfalls im Code erzeugt, keine Bilddatei). Grund: Pads sind
+  echte `<button>` → `touch-action: none` pro Pad, Tastatur-Fokus und Drag & Drop funktionieren zuverlässig.
+- **Abweichung Layout Desktop:** Die Bibliothek läuft über beide Zeilen (sie ist mit Ziel/Rate/Audio lang), der Fuß
+  (Wellenform + Infozeile) sitzt unter Web-K.O.-II + Gerät statt ganz unten. Hochformat < 1024 px wie geplant gestapelt.
+- Slot-Reihenfolge der Pads = Leserichtung (Pad „7“ = erster Slot der Seite), wie beim Launchpad-Treiber.
+- Pad-Quelle KO-LAB spielt den **gerenderten** Klang (`renderSample`, Rack enthalten) direkt auf den Master – kein
+  zweites Processing; sichtbare Pads werden im Hintergrund vorgerendert. Verbunden → Quelle springt auf GERÄT, bis der
+  Nutzer selbst wählt.
+- Statuszeile der Startseite im Fuß (`#homeStatus`), Top-Display/Transport/Werkstatt sind im Tab K.O. II ausgeblendet.
+- Starter-Kit lädt beim Start, solange die Liste leer ist (bis Runde 8 Persistenz bringt: bei jedem Start).
+- Spiegeln echter Pad-Drücke: `ko2Driver.onMessage` → `KO2.notePressed` (nur Anzeige). Mapping **vermutet**
+  (`PAD_NOTE_BASE` 36 + Index); das Display zeigt `PAD AM GERÄT · NOTE n · KANAL k` → bitte am Gerät ablesen und unten
+  unter „Messwerte“ eintragen, dann `padForNote` anpassen.
+- Doppelklick auf einen Geräteslot = umbenennen (wie im Sample-Tool).
+- Simulator-Test grün: Start im Tab K.O. II · ohne Gerät 6 Pads mit Starter-Kit, Quelle KO-LAB · Display antippen
+  verbindet, OS 2.5.1 im Display · GERÄT-Pads → `__SIM.log` `play 701` / `play 2` (Gruppe A, Taste „8“) · Drop
+  KO-LAB-Sample auf Pad „5“ → `put 5` · Datei-Drop auf Pad „1“ → Import + `put 7` · belegter Slot → Rückfrage, Abbruch
+  = kein Upload · 3 Samples auf belegtes Pad → `put 4, 6, 8` · Touch-Ersatz → `IN SLOT 3 LADEN?` → `put 3` · Slot auf
+  Bibliothek ziehen → zurückgeholt · WELLENFORM LADEN → Infozeile `SLOT 5 · 02_DUSTY_SNARE · 0,42 S · 46,9 KHZ · MONO ·
+  39 KB` · Hochformat 800 × 1280 ohne horizontale Scrollleiste.
+
 ### Abnahme am Gerät
 
 Seite öffnen → K.O. II ist die erste Ansicht · Pads spielen ohne Verbindung · verbinden → Pad-Quelle GERÄT spielt aus
@@ -357,5 +382,6 @@ dass die Pads das jeweilige Kit spielen; Werks-Samples unverändert.
 | Upload 1 Loop (Größe / Zeit) | – |
 | Durchsatz (KB/s) | – |
 | USB-Audio in Windows sichtbar (Aus/Ein) | – |
-| Noten-Nummern der 12 Pads (für das Spiegeln in Runde 7) | – |
+| Noten-Nummern der 12 Pads (für das Spiegeln in Runde 7) | – (Display der Startseite zeigt `NOTE n · KANAL k` beim Drücken) |
+| Startet der K.O. II auf MIDI-Clock `0xFA`/`0xFC`? (Voraussetzung Pattern-Sampling, Runde 6.3) | – |
 | Upload-Rate 32 / 26,25 kHz: Tonhöhe + Länge am Gerät korrekt? (Feature seit 2be1d22) | – |

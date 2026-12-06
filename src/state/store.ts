@@ -52,7 +52,7 @@ export const STATE = {
   template: { settings: clone(INIT_SETTINGS), preset: null, presetDirty: false } as Holder,
   loop: true,
   ab: 'B' as 'A' | 'B',
-  tab: 'prep' as Tab,
+  tab: 'ko2' as Tab,   // Startansicht ist immer K.O. II (wird nicht gemerkt)
   nextId: 1,
   busy: false,
 };

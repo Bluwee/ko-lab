@@ -20,6 +20,7 @@ import { SEQUI } from './seq';
 import { DEVICEUI } from './device';
 import { KO2 } from '../midi/ko2Device';
 import { OUTPUT, isKo2Audio } from '../audio/output';
+import { HOME } from './home';
 
 export const KNOBS = new Map<string, Knob>();
 
@@ -163,7 +164,7 @@ export const UI = {
     ($('#btnSaveAll') as HTMLButtonElement).disabled = !STATE.samples.length || busy;
     if (STATE.tab === 'chop') CHOP.refreshUI();
     PLAY.refreshPads();
-    if (STATE.tab === 'ko2') DEVICEUI.refresh();
+    if (STATE.tab === 'ko2') { DEVICEUI.refresh(); HOME.refresh(); }
     SEQUI.refreshNames();
     this.renderOutput();
     bus.waveDirty = true;
@@ -207,9 +208,9 @@ export const UI = {
   },
 
   status(msg: string, kind: StatusKind = 'ok', hold = 3200): void {
-    const el = $('#dStatus');
-    el.textContent = msg; el.className = 'd-status ' + kind;
+    const els = [$('#dStatus'), $('#homeStatus')];   // Startseite hat kein Top-Display → eigene Statuszeile
+    els.forEach(el => { el.textContent = msg; el.className = 'd-status ' + kind; });
     if (this.statusTimer) clearTimeout(this.statusTimer);
-    if (hold) this.statusTimer = setTimeout(() => { el.textContent = 'BEREIT'; el.className = 'd-status'; }, hold);
+    if (hold) this.statusTimer = setTimeout(() => { els.forEach(el => { el.textContent = 'BEREIT'; el.className = 'd-status'; }); }, hold);
   },
 };

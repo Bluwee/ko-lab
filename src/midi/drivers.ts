@@ -17,7 +17,12 @@ export const ko2Driver: MidiDriver = {
   match: input => isKo2Port(input.name) || (/teenage/i.test(input.manufacturer || '') && /133|k\.?\s?o/i.test(input.name || '')),
   attach(ctx) { KO2.attachPort(ctx.input, ctx.output, ctx.name, ctx.sysex); },
   detach() { KO2.maybeGone(); },
-  onMessage: () => true,
+  // Pad-Noten nie auslösen (sonst Doppel-Trigger) – nur im Web-K.O.-II anzeigen
+  onMessage(data) {
+    const [st, d1, d2 = 0] = data;
+    if ((st & 0xF0) === 0x90 && d2 > 0) KO2.notePressed((st & 0x0F) + 1, d1, d2);
+    return true;
+  },
   onSysex(data) { KO2.handleSysex(data); },
 };
 
