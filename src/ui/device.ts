@@ -3,7 +3,7 @@
    Links: KO-LAB-Samples auswählen → auf Slots übertragen. Rechts: Slots auf dem Gerät
    (Mehrfachauswahl, Vorhören, Umbenennen, Zurückholen, Löschen). Echter Speicherbalken.
    ===================================================================== */
-import { KO2, KO2_BANKS, bankOf } from '../midi/ko2Device';
+import { KO2, KO2_BANKS, KO2_STATE_MSG, bankOf } from '../midi/ko2Device';
 import { MIDI } from '../midi/manager';
 import { KO2_RATES, ko2RateLabel, type Ko2Rate } from '../midi/ko2Sysex';
 import { bus, status } from '../state/bus';
@@ -71,6 +71,8 @@ export const DEVICEUI = {
       this.dev.click(+row.dataset.slot!, this.visibleSlots(), (e as MouseEvent).shiftKey); bus.dirty = true;
     });
     $('#koUpload').addEventListener('click', () => { void this.upload(); });
+    $('#koDiag').addEventListener('toggle', () => { this.sigDiag = ''; bus.dirty = true; });
+    $('#koDiagCopy').addEventListener('click', () => { void this.copyDiag(); });
     $('#koDelete').addEventListener('click', () => { void this.deleteSel(); });
     $('#koPull').addEventListener('click', () => { const s = [...this.dev.set].sort((a, b) => a - b); if (s.length) void KO2.pull(s); });
     $('#koNames').addEventListener('click', () => {
@@ -85,15 +87,64 @@ export const DEVICEUI = {
     });
   },
 
+  /** VERBINDEN: Ergebnis kommt aus dem tatsächlichen Verbindungsablauf (open → GREET → LIST), kein Timeout-Raten */
   async connect(): Promise<void> {
+    KO2.manual = true; KO2.pending = null;
     const st = await MIDI.connect(true);
-    if (st === 'na') { status('WEBMIDI FEHLT · BITTE CHROME ODER EDGE VERWENDEN', 'err', 6000); return; }
-    if (st === 'denied') { status('ZUGRIFF ABGELEHNT · IM BROWSER „MIDI-GERÄTE STEUERN“ ERLAUBEN (SCHLOSS-SYMBOL IN DER ADRESSLEISTE)', 'err', 8000); return; }
-    setTimeout(() => {
-      if (!KO2.client && KO2.state !== 'nosysex') status('K.O. II NICHT GEFUNDEN · USB-C-KABEL PRÜFEN, GERÄT EINSCHALTEN, SAMPLE-TOOL SCHLIESSEN', 'err', 7000);
-      bus.dirty = true;
-    }, 400);
+    if (st === 'na') { KO2.manual = false; status('WEBMIDI FEHLT · BITTE CHROME ODER EDGE VERWENDEN', 'err', 6000); return; }
+    if (st === 'denied') { KO2.manual = false; status('ZUGRIFF ABGELEHNT · IM BROWSER „MIDI-GERÄTE STEUERN“ ERLAUBEN (SCHLOSS-SYMBOL IN DER ADRESSLEISTE)', 'err', 8000); return; }
+    const r = KO2.pending ? await KO2.pending : KO2.state;
+    KO2.manual = false;
+    if (r !== 'ready' && r !== 'busy-op') status(KO2_STATE_MSG[r], 'err', 9000);
     bus.dirty = true;
+  },
+
+  sigDiag: '',
+  /** Diagnose-JSON (Seriennummer auf die letzten 4 Zeichen gekürzt) */
+  diagnose(): Record<string, unknown> {
+    const mask = (v: string) => v.length > 4 ? '…' + v.slice(-4) : v;
+    const secret = (k: string) => /serial|chip/i.test(k);
+    const info = KO2.info ? Object.fromEntries(Object.entries(KO2.info).map(([k, v]) => [k, secret(k) ? mask(v) : v])) : null;
+    let raw = KO2.greetRaw;
+    if (KO2.info) for (const [k, v] of Object.entries(KO2.info)) if (secret(k) && v) raw = raw.split(v).join(mask(v));
+    return {
+      app: 'KO-LAB', time: new Date().toISOString(), userAgent: navigator.userAgent,
+      midiState: MIDI.state, sysexEnabled: MIDI.access ? MIDI.access.sysexEnabled : null,
+      ports: MIDI.portInfo(),
+      ko2: {
+        state: KO2.state, lastError: KO2.lastError, greetError: KO2.greetError, portName: KO2.portName,
+        greet: info, greetRaw: raw, slots: KO2.slots.length,
+        frames: KO2.frames.map(f => ({ t: new Date(f.t).toISOString().slice(11, 23), dir: f.dir, len: f.len, hex: f.hex })),
+      },
+    };
+  },
+  async copyDiag(): Promise<void> {
+    const json = JSON.stringify(this.diagnose(), null, 2);
+    try { await navigator.clipboard.writeText(json); status('DIAGNOSE IN DER ZWISCHENABLAGE · BITTE SENDEN', 'ok', 4000); return; } catch { /* Fallback */ }
+    const ta = document.createElement('textarea');
+    ta.value = json; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* ok */ }
+    ta.remove();
+    status(ok ? 'DIAGNOSE IN DER ZWISCHENABLAGE · BITTE SENDEN' : 'KOPIEREN NICHT MÖGLICH · DIAGNOSE STEHT IN DER KONSOLE', ok ? 'ok' : 'err', 5000);
+    if (!ok) console.log(json);
+  },
+  renderDiag(): void {
+    const box = $('#koDiag') as HTMLDetailsElement;
+    if (!box.open) return;
+    const ports = MIDI.portInfo();
+    const f = KO2.info;
+    const sig = JSON.stringify(ports) + KO2.state + KO2.lastError + KO2.greetError + (f ? JSON.stringify(f) : '') + MIDI.state;
+    if (sig === this.sigDiag) return;
+    this.sigDiag = sig;
+    $('#koPorts').innerHTML = ports.length
+      ? ports.map(p => `<div class="ko-port${p.driver === 'ko2' ? ' ko' : ''}"><b>${p.type === 'input' ? 'IN' : 'OUT'}</b><span class="nm">${esc(p.name || '—')}</span><span>${esc(p.manufacturer || '—')}</span><span>${esc(p.state)} / ${esc(p.connection)}</span><span>${p.driver ? esc(p.driver.toUpperCase()) : '—'}${p.partner ? ' ↔ ' + esc(p.partner) : p.type === 'input' ? ' ↔ <em>KEIN AUSGANG</em>' : ''}</span></div>`).join('')
+      : `<div class="ko-empty">${MIDI.access ? 'KEINE MIDI-PORTS' : 'NOCH KEIN MIDI-ZUGRIFF · OBEN AUF „VERBINDEN“ TIPPEN'}</div>`;
+    const os = f && (f.os_version || f.sw_version);
+    $('#koDiagInfo').textContent = `SYSEX ${MIDI.access ? (MIDI.access.sysexEnabled ? 'JA' : 'NEIN') : '—'} · ZUSTAND ${KO2.state.toUpperCase()}`
+      + (f ? ` · GREET ${(f.product || f.sku || '?').toUpperCase()}${os ? ' OS ' + os : ''}` : KO2.greetError ? ' · GREET: KEINE ANTWORT' : '')
+      + (KO2.lastError ? ' · ' + KO2.lastError.toUpperCase() : '');
   },
 
   visibleSlots(): number[] {
@@ -131,12 +182,13 @@ export const DEVICEUI = {
 
   /** Wird aus UI.refresh aufgerufen, wenn der Tab sichtbar ist */
   refresh(): void {
-    const st = KO2.state, busy = st === 'busy';
-    // Kopf
-    const labels: Record<string, string> = { off: 'NICHT VERBUNDEN', search: 'SUCHE K.O. II …', nosysex: 'SYSEX NICHT ERLAUBT · NEU VERBINDEN', ready: 'VERBUNDEN', busy: 'ARBEITET …', wedged: 'FEHLERZUSTAND · GERÄT AUS/EIN' };
-    $('#koPort').textContent = (KO2.portName ? KO2.portName.toUpperCase() + ' · ' : '') + labels[st];
-    $('#koConnect').classList.toggle('on', st === 'ready' || st === 'busy');
-    $('#koConnectLbl').textContent = KO2.client ? 'VERBUNDEN' : 'VERBINDEN';
+    const st = KO2.state, busy = st === 'busy-op', live = st === 'ready' || busy;
+    // Kopf: `EP-133 · OS 2.5.1 · VERBUNDEN`
+    $('#koPort').textContent = KO2.headline();
+    $('#koPort').classList.toggle('bad', !live && st !== 'off' && st !== 'connecting');
+    $('#koConnect').classList.toggle('on', live);
+    $('#koConnectLbl').textContent = live ? 'VERBUNDEN' : st === 'connecting' ? 'VERBINDE …' : 'VERBINDEN';
+    ($('#koConnect') as HTMLButtonElement).disabled = st === 'connecting';
     // Speicher
     const cap = KO2.capacityMb * MB, used = KO2.usedBytes();
     const plan = KO2.client ? this.planNow() : [];
@@ -181,6 +233,7 @@ export const DEVICEUI = {
       KO2_BANKS.map((b, i) => `<button data-v="${i}" class="${this.filter === i ? 'on' : ''}">${b.label}<small>${counts[i]}</small></button>`).join('');
     this.renderSrc();
     this.renderDev();
+    this.renderDiag();
   },
 
   estBytes(id: number): number {
@@ -207,7 +260,7 @@ export const DEVICEUI = {
     if (sig === this.sigDev) return;
     this.sigDev = sig;
     if (!KO2.client && !KO2.slots.length) {
-      $('#koSlots').innerHTML = `<div class="ko-empty">${KO2.state === 'nosysex' ? 'DER BROWSER HAT DEN SYSEX-ZUGRIFF NICHT ERLAUBT · AUF „VERBINDEN“ TIPPEN UND „MIDI-GERÄTE STEUERN UND NEU PROGRAMMIEREN“ ZULASSEN' : 'K.O. II PER USB-C ANSCHLIESSEN, EINSCHALTEN UND OBEN AUF „VERBINDEN“ TIPPEN'}</div>`;
+      $('#koSlots').innerHTML = `<div class="ko-empty">${KO2.state === 'off' ? 'K.O. II PER USB-C ANSCHLIESSEN, EINSCHALTEN UND OBEN AUF „VERBINDEN“ TIPPEN' : esc(KO2_STATE_MSG[KO2.state])}${KO2.state === 'nooutput' || KO2.state === 'noanswer' ? '<br><br>UNTEN „PORTS · DIAGNOSE“ ÖFFNEN' : ''}</div>`;
       return;
     }
     let h = '', lastBank = '';

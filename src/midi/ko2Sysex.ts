@@ -125,6 +125,24 @@ export interface Ko2SampleMeta {
   'sample.start'?: number; 'sample.end'?: number; [k: string]: unknown;
 }
 
+/** Ergebnis des GREET-Handshakes (Befehl 0x01): `key:value;key:value` (u. a. product, sku, os_version, serial) */
+export interface Ko2Info { fields: Record<string, string>; raw: string }
+
+/** Eintrag im Frame-Ringpuffer (nur Metadaten für die Diagnose, kein Audio) */
+export interface Ko2FrameLog { t: number; dir: 'out' | 'in'; len: number; hex: string }
+
+/** `key:value;key:value` → Objekt (tolerant gegenüber Leerraum, Zeilenumbrüchen und fehlenden Werten) */
+export function parseGreet(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of text.split(/[;\u000a\u000d]+/)) {
+    const i = part.indexOf(':');
+    if (i <= 0) continue;
+    const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim();
+    if (k) out[k] = v;
+  }
+  return out;
+}
+
 /** Transport-Schnittstelle (WebMIDI-Port oder Test-Simulator) */
 export interface Ko2Transport { send(frame: number[]): void }
 
@@ -137,11 +155,24 @@ export class Ko2Client {
   /** true nach einem Debug-Frame: bis zum Neuverbinden (nach Aus-/Einschalten) keine Zugriffe mehr */
   wedged: string | null = null;
   chunkSize = 512;
+  /** Letzte 20 SysEx-Frames (Richtung, Länge, max. 48 Byte Hex) für DIAGNOSE KOPIEREN */
+  frames: Ko2FrameLog[] = [];
 
   constructor(private transport: Ko2Transport) {}
 
+  private logFrame(dir: 'out' | 'in', frame: ArrayLike<number>): void {
+    const a = Array.from(frame);
+    // GREET-Antworten enthalten die Seriennummer → nur den Kopf protokollieren
+    const greetReply = dir === 'in' && a.length > 9 && a[5] === 0x40 && a[8] === CMD_GREET && !(a[6] & BIT_IS_REQUEST);
+    const shown = greetReply ? a.slice(0, 10) : a.slice(0, 48);
+    const hex = shown.map(b => b.toString(16).padStart(2, '0')).join(' ') + (greetReply ? ' … (GREET, AUSGEBLENDET)' : a.length > 48 ? ' …' : '');
+    this.frames.push({ t: Date.now(), dir, len: a.length, hex });
+    if (this.frames.length > 20) this.frames.shift();
+  }
+
   /** Eingehende SysEx-Nachricht vom Gerät */
   handle(frame: ArrayLike<number>): void {
+    this.logFrame('in', frame);
     const d = body(frame);
     if (isDebugFrame(d)) this.wedged = ascii(d.slice(5)).trim() || 'debug';
     for (const w of [...this.waiters]) w(Array.from(frame));
@@ -172,8 +203,42 @@ export class Ko2Client {
       };
       this.waiters.add(waiter);
       timer = setTimeout(() => { done(); reject(new Ko2Error('Zeitüberschreitung – K.O. II antwortet nicht')); }, timeoutMs);
-      try { this.transport.send(buildRequest(this.product, id, command, raw)); }
+      try { const f = buildRequest(this.product, id, command, raw); this.logFrame('out', f); this.transport.send(f); }
       catch (e) { done(); reject(e); }
+    });
+  }
+
+  /**
+   * GREET (Befehl 0x01, leerer Body) – laut Rundenplan vor FILE INIT. Die Antwort ist ein
+   * packed7-Text `key:value;…`. Das genaue Antwortformat ist in der Spezifikation nicht beschrieben →
+   * tolerant: erst „Statusbyte + packed7“ (wie FILE), sonst alles ab Byte 8 als packed7.
+   */
+  greet(timeoutMs = 1500): Promise<Ko2Info> {
+    return this.exclusive(() => {
+      if (this.wedged) return Promise.reject(new Ko2DebugFrameError(this.wedged));
+      const id = this.reqId++ & 0x0FFF;
+      if (this.reqId > 0x0FFF) this.reqId = 1;
+      return new Promise<Ko2Info>((resolve, reject) => {
+        let timer = 0 as ReturnType<typeof setTimeout> | 0;
+        const done = () => { this.waiters.delete(waiter); if (timer) clearTimeout(timer); };
+        const waiter = (frame: number[]) => {
+          const d = body(frame);
+          if (!isTeFrame(d)) return;
+          if (isDebugFrame(d)) { done(); reject(new Ko2DebugFrameError(ascii(d.slice(5)).trim())); return; }
+          if (d.length < 8 || d[4] !== 0x40 || d[7] !== CMD_GREET) return;
+          if (d[5] !== (BIT_REQUEST_ID_AVAILABLE | ((id >> 7) & 0x1F)) || d[6] !== (id & 0x7F)) return;
+          done();
+          const txt = (b: number[]) => new TextDecoder().decode(new Uint8Array(b.filter(x => x !== 0)));
+          const withStatus = d.length > 8 ? txt(unpack7(d.slice(9))) : '';
+          const raw = withStatus.includes(':') ? withStatus : txt(unpack7(d.slice(8)));
+          if (d.length > 8 && withStatus.includes(':') && d[8] !== 0) { reject(new Ko2RejectError(d[8], raw)); return; }
+          resolve({ fields: parseGreet(raw), raw });
+        };
+        this.waiters.add(waiter);
+        timer = setTimeout(() => { done(); reject(new Ko2Error('Keine GREET-Antwort')); }, timeoutMs);
+        try { const f = buildRequest(this.product, id, CMD_GREET, []); this.logFrame('out', f); this.transport.send(f); }
+        catch (e) { done(); reject(e); }
+      });
     });
   }
 

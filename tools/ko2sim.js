@@ -1,11 +1,15 @@
 // Fake EP-133 nach Spezifikation (eigene Implementierung, nur für Tests)
+// Dev-Hook: `npm run dev` → http://localhost:5173/?ko2sim (nur DEV, nie im Production-Build).
+// Konfiguration per window.__SIMCFG oder URL: ?ko2sim&outName=MIDIOUT2%20(EP-133)&busy=1&noGreet=1&noFile=1
+// Laufzeit-Flags am window.__SIM: busy, noGreet, noFile, wedgeOnDelete · __SIM.unplug() / __SIM.plug() = Kabel ab/an
 (() => {
   const p7 = raw => { const o = []; for (let i = 0; i < raw.length; i += 7) { let f = 0; const l = []; for (let b = 0; b < 7 && i + b < raw.length; b++) { if (raw[i + b] & 0x80) f |= 1 << b; l.push(raw[i + b] & 0x7f); } o.push(f, ...l); } return o; };
   const u7 = e => { const r = []; let i = 0; while (i < e.length) { const f = e[i++]; for (let b = 0; b < 7 && i < e.length; b++) { let v = e[i++]; if (f & (1 << b)) v |= 0x80; r.push(v); } } return r; };
   const be16 = (p, o) => (p[o] << 8) | p[o + 1], be32 = (p, o) => ((p[o] << 24) | (p[o + 1] << 16) | (p[o + 2] << 8) | p[o + 3]) >>> 0;
   const w16 = v => [(v >> 8) & 255, v & 255], w32 = v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
   const str = s => Array.from(new TextEncoder().encode(s));
-  const SIM = window.__SIM = { ...(window.__SIMCFG || {}), slots: new Map(), log: [], sessions: 0, wedgeOnDelete: 0, put: null, get: null, active: 0 };
+  const url = Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => ['inName', 'outName', 'mf', 'busy', 'noGreet', 'noFile', 'os'].includes(k)).map(([k, v]) => [k, /^(busy|noGreet|noFile)$/.test(k) ? v !== '0' : v]));
+  const SIM = window.__SIM = { ...(window.__SIMCFG || {}), ...url, slots: new Map(), log: [], sessions: 0, wedgeOnDelete: 0, put: null, get: null, active: 0 };
   // Werks-Samples
   for (const [n, name, bytes] of [[1, 'kick 909', 42000], [2, 'kick dusty', 38000], [101, 'snare tight', 52000], [201, 'hh closed', 9000], [501, 'rhodes c', 412000], [701, 'my rec', 190000]])
     SIM.slots.set(n, { name: `${String(n).padStart(3, '0')}.pcm`, data: new Uint8Array(bytes), meta: { name, channels: 1, samplerate: 46875, format: 's16' } });
@@ -16,6 +20,14 @@
     if (d[0] !== 0 || d[1] !== 0x20 || d[2] !== 0x76 || d[3] !== 0x33 || d[4] !== 0x40) return;
     if (!(d[5] & 0x40)) return;
     const hi = d[5] & 0x1f, lo = d[6], cmd = d[7], p = u7(d.slice(8));
+    SIM.log.push(['rx', cmd, p[0]]);
+    if (!SIM.connected) return;                 // Kabel ab
+    if (cmd === 0x01) {                          // GREET: Status + packed7-Text key:value;…
+      if (SIM.noGreet) return;
+      const t = `chip_id:0x5A17;mode:normal;os_version:${SIM.os || '2.5.1'};product:EP-133;serial:TE0123456789;sku:TE032AS001;sw_version:${SIM.os || '2.5.1'}`;
+      return send([0xF0, 0, 0x20, 0x76, 0x33, 0x40, 0x20 | hi, lo, cmd, 0, ...p7(str(t)), 0xF7]);
+    }
+    if (SIM.noFile) return;
     SIM.active++;
     if (SIM.active > 1) SIM.overlap = true;
     let st = 0, out = [];
@@ -38,7 +50,23 @@
     send(f);
   }
   function send(f) { setTimeout(() => listener && listener({ data: new Uint8Array(f) }), 2); }
-  const input = { name: SIM.inName || 'EP-133', manufacturer: SIM.mf || 'teenage engineering', state: 'connected', set onmidimessage(fn) { listener = fn; }, get onmidimessage() { return listener; } };
-  const output = { name: SIM.outName || 'EP-133', manufacturer: SIM.mf || 'teenage engineering', state: 'connected', send(f) { if (f.some((b, i) => i > 0 && i < f.length - 1 && b > 127)) SIM.badByte = true; handle(Array.from(f)); } };
-  navigator.requestMIDIAccess = async (o) => { SIM.sysexAsked = !!(o && o.sysex); return { sysexEnabled: !!(o && o.sysex), inputs: new Map([['i', input]]), outputs: new Map([['o', output]]), onstatechange: null }; };
+  SIM.connected = true; SIM.opens = 0;
+  const fire = port => { if (access.onstatechange) access.onstatechange({ port }); };
+  // Windows-MIDI ist exklusiv: SIM.busy → open() wirft InvalidAccessError
+  const openFn = port => async () => {
+    SIM.opens++;
+    if (SIM.busy) throw new DOMException('Port is already in use', 'InvalidAccessError');
+    if (port.connection !== 'open') { port.connection = 'open'; fire(port); }
+    return port;
+  };
+  const input = { type: 'input', id: 'i', name: SIM.inName || 'EP-133', manufacturer: SIM.mf || 'teenage engineering', state: 'connected', connection: 'closed',
+    set onmidimessage(fn) { listener = fn; if (fn && this.connection === 'closed' && !SIM.busy) this.connection = 'open'; }, get onmidimessage() { return listener; } };
+  input.open = openFn(input);
+  const output = { type: 'output', id: 'o', name: SIM.outName || 'EP-133', manufacturer: SIM.mf || 'teenage engineering', state: 'connected', connection: 'closed',
+    send(f) { if (this.state !== 'connected') throw new DOMException('Port disconnected', 'InvalidStateError'); if (f.some((b, i) => i > 0 && i < f.length - 1 && b > 127)) SIM.badByte = true; handle(Array.from(f)); } };
+  output.open = openFn(output);
+  const access = { sysexEnabled: false, inputs: new Map([['i', input]]), outputs: new Map([['o', output]]), onstatechange: null };
+  SIM.unplug = () => { SIM.connected = false; for (const p of [input, output]) { p.state = 'disconnected'; p.connection = 'pending'; fire(p); } };
+  SIM.plug = () => { SIM.connected = true; for (const p of [input, output]) { p.state = 'connected'; p.connection = 'closed'; fire(p); } };
+  navigator.requestMIDIAccess = async (o) => { SIM.sysexAsked = !!(o && o.sysex); access.sysexEnabled = access.sysexEnabled || !!(o && o.sysex); return access; };
 })();

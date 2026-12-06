@@ -6,7 +6,7 @@ import { renderSample } from '../audio/render';
 import { bus, status } from '../state/bus';
 import { INIT_SETTINGS, clone } from '../state/settings';
 import { addSample, holder, type Sample } from '../state/store';
-import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, toPcm16, type Ko2Rate, type Ko2Slot } from './ko2Sysex';
+import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, toPcm16, type Ko2FrameLog, type Ko2Rate, type Ko2Slot } from './ko2Sysex';
 
 /** Werkseitige Bänke laut Gerät/Sample-Tool (Hunderter-Blöcke) */
 export const KO2_BANKS = [
@@ -23,14 +23,48 @@ export const KO2_BANKS = [
 ] as const;
 export const bankOf = (slot: number) => KO2_BANKS.find(b => slot >= b.from && slot <= b.to)!;
 
-export type Ko2State = 'off' | 'nosysex' | 'search' | 'ready' | 'busy' | 'wedged';
+/**
+ * Verbindungszustände (Rundenplan 5.3) – jede Ursache hat ihre eigene Meldung:
+ * noport = kein EP-133 in der MIDI-Liste · nooutput = Eingang ohne Ausgang · busy = Port belegt (open() abgelehnt)
+ * nosysex = SysEx nicht erlaubt · connecting = open → GREET → LIST läuft · noanswer = keine Antwort
+ * ready = verbunden · busy-op = Vorgang läuft · search = Kabel ab, wartet auf Wiederkehr · wedged = Firmware-Fehlerschleife
+ */
+export type Ko2State = 'off' | 'search' | 'noport' | 'nooutput' | 'busy' | 'nosysex' | 'connecting' | 'noanswer' | 'ready' | 'busy-op' | 'wedged';
+
+export const KO2_STATE_MSG: Record<Ko2State, string> = {
+  off: 'NICHT VERBUNDEN',
+  search: 'K.O. II GETRENNT · WARTE AUF USB …',
+  noport: 'K.O. II NICHT IN DER MIDI-LISTE · USB-C-DATENKABEL (KEIN LADEKABEL) · GERÄT EIN · ANDEREN USB-PORT',
+  nooutput: 'EP-133-EINGANG OHNE AUSGANG · DIAGNOSE KOPIEREN UND SENDEN',
+  busy: 'PORT BELEGT · SAMPLE-TOOL, ZWEITEN KO-LAB-TAB ODER DAW SCHLIESSEN, DANN NEU VERBINDEN',
+  nosysex: 'SYSEX NICHT ERLAUBT · AUF VERBINDEN TIPPEN UND „MIDI-GERÄTE STEUERN“ ZULASSEN',
+  connecting: 'VERBINDE …',
+  noanswer: 'K.O. II ANTWORTET NICHT · GERÄT AUS/EIN, NEU VERBINDEN',
+  ready: 'VERBUNDEN',
+  'busy-op': 'ARBEITET …',
+  wedged: 'FEHLERZUSTAND · GERÄT AUS/EIN, DANN NEU VERBINDEN',
+};
 
 export interface UploadPlanItem { smp: Sample; slot: number; replaces: Ko2Slot | null }
 
 export const KO2 = {
   client: null as Ko2Client | null,
+  input: null as MIDIInput | null,
   output: null as MIDIOutput | null,
   portName: '',
+  /** GREET-Antwort (product, sku, os_version, serial …); null = (noch) keine */
+  info: null as Record<string, string> | null,
+  greetRaw: '',
+  greetError: '',
+  /** Frame-Ringpuffer des letzten Clients (bleibt nach Fehlern für die Diagnose erhalten) */
+  frames: [] as Ko2FrameLog[],
+  /** laufender Verbindungsaufbau (für DEVICEUI.connect) */
+  pending: null as Promise<Ko2State> | null,
+  /** Nach einem Debug-Frame nur noch manuell (Knopf VERBINDEN) neu verbinden – nie automatisch */
+  wedgedLock: false,
+  manual: false,
+  /** Rundlauf-Zähler: verwirft veraltete Verbindungsversuche (Kabel ab während des Aufbaus) */
+  epoch: 0,
   state: 'off' as Ko2State,
   slots: [] as Ko2Slot[],
   /** Namen aus den Metadaten (LIST liefert nur Dateinamen) – bleibt über Listen-Aktualisierungen erhalten */
@@ -48,26 +82,94 @@ export const KO2 = {
   occupied(slot: number): Ko2Slot | null { return this.slots.find(s => s.slot === slot) || null; },
 
   pendingGone: false,
-  /** Vom MIDI-Treiber aufgerufen, sobald ein K.O.-II-Port erkannt wurde */
-  attachPort(output: MIDIOutput | null, name: string, sysex: boolean): void {
-    this.pendingGone = false;
-    if (!output) return;
-    if (!sysex) { this.state = 'nosysex'; this.portName = name; bus.dirty = true; return; }
-    if (this.output === output && this.client) return;
-    this.output = output; this.portName = name;
-    this.client = new Ko2Client({ send: frame => output.send(frame) });
-    this.state = 'ready'; this.lastError = '';
-    bus.dirty = true;
-    void this.refresh();
+  /** Kopfzeile: `EP-133 · OS 2.5.1 · VERBUNDEN` */
+  headline(): string {
+    const f = this.info, prod = (f && (f.product || f.sku)) || '', os = f && (f.os_version || f.sw_version);
+    const parts = [];
+    if (prod || this.portName) parts.push((prod || this.portName).toUpperCase());
+    if (os && (this.state === 'ready' || this.state === 'busy-op')) parts.push('OS ' + os.toUpperCase());
+    parts.push(this.state === 'ready' || this.state === 'busy-op' || this.state === 'connecting' ? KO2_STATE_MSG[this.state] : KO2_STATE_MSG[this.state].split(' · ')[0]);
+    return parts.join(' · ');
   },
+  setState(st: Ko2State): void { this.state = st; bus.dirty = true; },
+
+  /**
+   * Vom MIDI-Treiber aufgerufen, sobald ein K.O.-II-Eingang erkannt wurde (auch bei Hot-Plug).
+   * Ablauf: Ports öffnen → GREET → FILE INIT → LIST.
+   */
+  attachPort(input: MIDIInput | null, output: MIDIOutput | null, name: string, sysex: boolean): void {
+    this.pendingGone = false;
+    this.portName = name;
+    if (!sysex) { this.client = null; this.setState('nosysex'); return; }
+    if (!output) { this.client = null; this.input = input; this.output = null; this.setState('nooutput'); return; }
+    if (this.output === output && (this.state === 'ready' || this.state === 'busy-op' || this.state === 'connecting')) return;
+    if (this.wedgedLock && !this.manual) { this.client = null; this.setState('wedged'); return; }
+    this.manual = false;
+    this.pending = this.open(input, output);
+  },
+
+  async open(input: MIDIInput | null, output: MIDIOutput): Promise<Ko2State> {
+    const ep = ++this.epoch;
+    this.input = input; this.output = output; this.client = null; this.info = null; this.greetRaw = ''; this.greetError = ''; this.lastError = '';
+    this.setState('connecting');
+    try {
+      // Windows-MIDI ist exklusiv: belegter Port → InvalidAccessError
+      if (input) await input.open();
+      await output.open();
+    } catch (e) {
+      if (ep !== this.epoch) return this.state;
+      const err = e as DOMException;
+      this.lastError = `${err.name || 'Error'}: ${err.message || ''}`.trim();
+      this.setState('busy');
+      return this.state;
+    }
+    if (ep !== this.epoch) return this.state;
+    const c = new Ko2Client({ send: frame => output.send(frame) });
+    this.client = c; this.frames = c.frames;
+    try {
+      const g = await c.greet(1500);
+      this.info = g.fields; this.greetRaw = g.raw;
+    } catch (e) {
+      if (e instanceof Ko2DebugFrameError) { this.fail(e); return this.state; }
+      // GREET ist in der Spezifikation nicht beschrieben → ohne Antwort trotzdem FILE versuchen
+      this.greetError = (e as Error).message || String(e);
+    }
+    if (ep !== this.epoch) return this.state;
+    try {
+      const list = await c.listSounds();   // enthält FILE INIT
+      if (ep !== this.epoch) return this.state;
+      this.applyList(list);
+      this.wedgedLock = false;
+      this.setState('ready');
+      status(`${this.headline()} · ${list.length} SAMPLES · ${(this.usedBytes() / 1048576).toFixed(1)} MB BELEGT`, 'ok', 5000);
+    } catch (e) {
+      if (ep !== this.epoch) return this.state;
+      if (e instanceof Ko2DebugFrameError) { this.fail(e); return this.state; }
+      this.client = null;
+      this.lastError = (e as Error).message || String(e);
+      this.setState('noanswer');
+    }
+    return this.state;
+  },
+
+  /** Nach jedem Port-Scan des Managers: kein EP-133-Eingang → `noport` (Kabel-ab-Fall regelt detach) */
+  portsScanned(found: boolean, sysex: boolean): void {
+    bus.dirty = true;
+    if (found || !sysex) return;
+    if (this.state === 'off' || this.state === 'connecting' || this.state === 'noanswer' || this.state === 'busy' || this.state === 'nooutput') this.setState('noport');
+  },
+
   /** Bei jedem Hot-Plug werden alle Treiber kurz getrennt; nur wenn der K.O. II danach fehlt, wirklich trennen */
   maybeGone(): void {
     this.pendingGone = true;
     queueMicrotask(() => { if (this.pendingGone) this.detach(); });
   },
   detach(): void {
-    this.client = null; this.output = null; this.slots = []; this.names.clear();
-    if (this.state !== 'nosysex') this.state = 'search';
+    const had = !!(this.client || this.output) || this.state === 'connecting';
+    this.epoch++;
+    this.client = null; this.input = null; this.output = null; this.slots = []; this.names.clear(); this.pending = null;
+    if (this.state === 'wedged') { bus.dirty = true; return; }   // Sperre bleibt: nur manuell neu verbinden
+    if (had && this.state !== 'nosysex') this.state = 'search';
     bus.dirty = true;
   },
   handleSysex(data: Uint8Array): void {
@@ -79,10 +181,11 @@ export const KO2 = {
     const msg = (e as Error).message || String(e);
     if (e instanceof Ko2DebugFrameError) {
       this.state = 'wedged';
+      this.wedgedLock = true;
       this.lastError = msg;
       status('K.O. II IM FEHLERZUSTAND · GERÄT AUS- UND WIEDER EINSCHALTEN, DANN NEU VERBINDEN', 'err', 0);
     } else {
-      if (this.state === 'busy') this.state = 'ready';
+      if (this.state === 'busy-op') this.state = 'ready';
       this.lastError = msg;
       status('K.O. II: ' + msg.toUpperCase(), 'err', 7000);
     }
@@ -93,14 +196,15 @@ export const KO2 = {
   async run<T>(label: string, fn: (c: Ko2Client) => Promise<T>): Promise<T | null> {
     const c = this.client;
     if (!c || this.state === 'wedged') { status(this.state === 'wedged' ? 'ERST GERÄT AUS-/EINSCHALTEN UND NEU VERBINDEN' : 'K.O. II NICHT VERBUNDEN', 'err'); return null; }
-    if (this.state === 'busy') { status('K.O. II IST NOCH BESCHÄFTIGT', 'err', 2000); return null; }
-    this.state = 'busy'; this.progress = { label, frac: 0 }; bus.dirty = true;
+    if (this.state === 'busy-op') { status('K.O. II IST NOCH BESCHÄFTIGT', 'err', 2000); return null; }
+    if (this.state !== 'ready') { status(KO2_STATE_MSG[this.state], 'err', 4000); return null; }
+    this.state = 'busy-op'; this.progress = { label, frac: 0 }; bus.dirty = true;
     try {
       const r = await fn(c);
       this.state = 'ready';
       return r;
     } catch (e) { this.fail(e); return null; }
-    finally { if (this.state === 'busy') this.state = 'ready'; this.progress = { label: '', frac: 0 }; bus.dirty = true; }
+    finally { if (this.state === 'busy-op') this.state = 'ready'; this.progress = { label: '', frac: 0 }; bus.dirty = true; }
   },
 
   /** Gerätelisten übernehmen und bekannte Namen einsetzen */

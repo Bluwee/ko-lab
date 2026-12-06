@@ -12,6 +12,8 @@ export type MidiEvent =
   | { type: 'cc'; cc: number; value: number; channel: number };
 
 export interface MidiDriverContext {
+  /** Eingang des Geräts (z. B. zum expliziten Öffnen) */
+  input: MIDIInput;
   /** Ausgang des gleichen Geräts (für LED-Feedback, SysEx-Handshake …) */
   output: MIDIOutput | null;
   /** Portname (z. B. „EP-133“) */

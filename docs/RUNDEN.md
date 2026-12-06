@@ -26,7 +26,7 @@ Import vor dem ersten MIDI-Zugriff. Nie im Production-Build. Simulator um die Fe
 
 ---
 
-## Runde 5 · K.O. II zuverlässig verbinden (Windows) · GERÄT NÖTIG · Status: offen
+## Runde 5 · K.O. II zuverlässig verbinden (Windows) · GERÄT NÖTIG · Status: umgesetzt (v2.3), Simulator grün · **Abnahme am Gerät offen**
 
 **Befund (06.12.):** Live-Seite, Chrome/Windows, Tab K.O. II → VERBINDEN → „K.O. II NICHT GEFUNDEN“.
 Die Meldung kommt aus `ui/device.ts` (`connect()`, 400-ms-Timeout), wenn `KO2.client` fehlt. Das passiert bei **drei
@@ -71,6 +71,10 @@ verschiedenen** Ursachen, die heute nicht unterschieden werden:
 
 - `Ko2Client.greet()`: Befehl `0x01`, leerer Body. Antwort = Packed7-String `key:value;key:value` (u. a. `product`,
   `sku`, `os_version`, `serial`). Parsen → `KO2.info`. Timeout 1500 ms → `noanswer`.
+- **Umsetzung (Abweichung, bewusst):** Die Spezifikation (kmorrill/ep-series-sysex) beschreibt GREET nicht (weder Body noch
+  Antwortformat). Deshalb wird die Antwort tolerant gelesen (Status + packed7, sonst alles ab Byte 8 als packed7). Ohne
+  GREET-Antwort wird trotzdem FILE INIT/LIST versucht; erst wenn auch das scheitert → `noanswer`. Ob und wie das echte
+  Gerät auf GREET antwortet, zeigt die Diagnose (`greet`, `greetError`) → bitte nach dem ersten Verbinden kopieren und senden.
 - Reihenfolge beim Verbinden: open → GREET → FILE INIT → LIST.
 - Kopfzeile zeigt `EP-133 · OS 2.5.x · VERBUNDEN`. `os_version` wird in Runde 6 (USB-Audio ab OS 2.5) gebraucht.
 - Seriennummer nur intern (Diagnose-JSON kürzen auf letzte 4 Zeichen).
@@ -84,6 +88,13 @@ verschiedenen** Ursachen, die heute nicht unterschieden werden:
 
 Ausgangsname abweichend (`MIDIOUT2 (EP-133)`) → verbindet · `open()` wirft → `busy` · keine GREET-Antwort → `noanswer` ·
 GREET ok → Kopfzeile mit OS-Version · Kabel ab/an → `search` → `ready` · alle Runde-4-Abläufe weiter grün.
+
+**Ergebnis Simulator (v2.3, 06.12.):** `EP-133 MIDI IN/OUT` (Microsoft) → `ready` in ~150 ms, Reihenfolge GREET → FILE INIT → LIST ·
+WinMM `MIDIIN2/MIDIOUT2 (EP-133)` → `ready` · `open()` wirft → `busy` (PORT BELEGT) · keine GREET-Antwort → trotzdem `ready` ·
+gar keine Antwort → `noanswer` nach ~4,6 s · kein EP-133 → `noport` · Eingang ohne passenden Ausgang → `nooutput` ·
+Kabel ab/an → `search` → `ready` (22 ms) · Debug-Frame → `wedged`, Kabel ab/an verbindet **nicht** automatisch, Knopf
+VERBINDEN schon · Upload (900/901, Metadaten 46 875 Hz), Umbenennen, Vorhören, Zurückholen, Löschen grün · keine parallelen
+Zugriffe, kein Lesen über EOF · Diagnose-JSON ohne volle Seriennummer · Simulator nicht im Production-Build.
 
 ### Abnahme am Gerät
 

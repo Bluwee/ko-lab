@@ -83,7 +83,12 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
 - Upload rendert über `renderSample` (exakt wie der WAV-Export), immer mit 46 875 Hz; PCM 16 Bit Little-Endian interleaved (`toPcm16`, TPDF-Dither).
 - SysEx-Rechte nur über den Knopf im K.O.-II-Tab anfordern (`MIDI.connect(true)`); Pads/Launchpad laufen ohne SysEx.
 - Pad-Noten des K.O. II werden in KO-LAB ignoriert (sonst Doppel-Trigger).
-- Vor jedem Live-Test am Gerät mit einem Simulator testen (fake `requestMIDIAccess` nach Spezifikation).
+- **Verbinden** (`KO2.attachPort` → `open()`): Ports explizit öffnen → GREET (`0x01`) → FILE INIT → LIST. Jede Ursache hat einen eigenen Zustand + Meldung (`KO2_STATE_MSG`): `noport`, `nooutput`, `busy` (Port belegt, `InvalidAccessError`), `nosysex`, `connecting`, `noanswer`, `ready`, `busy-op` (Vorgang läuft), `search` (Kabel ab), `wedged`. Keine Timeout-Rätselei in der UI: `DEVICEUI.connect()` wartet auf `KO2.pending`.
+- **Port-Zuordnung:** Windows benennt Ein-/Ausgang verschieden (`EP-133 MIDI IN` / `EP-133 MIDI OUT`, WinMM `MIDIIN2 (EP-133)`). `findOutput()`: exakt → `normPortName` → einziger EP-133-Ausgang.
+- **GREET** ist in der Spezifikation nicht beschrieben → Antwort tolerant lesen; ohne Antwort trotzdem FILE versuchen, erst wenn auch das scheitert `noanswer`. Seriennummer nur intern (Diagnose kürzt auf die letzten 4 Zeichen, GREET-Antwort im Frame-Log ausgeblendet).
+- **Hot-Plug:** Kabel ab → `search`, Kabel dran → automatisch neu verbinden. Nach `wedged` nur über den Knopf VERBINDEN (`wedgedLock`).
+- **Diagnose:** K.O.-II-Tab → PORTS · DIAGNOSE (alle Ports mit Treiber/Gegenstück) und DIAGNOSE KOPIEREN (JSON inkl. der letzten 20 SysEx-Frames aus dem Ringpuffer in `Ko2Client`).
+- **Simulator:** `npm run dev` → `http://localhost:5173/?ko2sim` (optional `&inName=…&outName=…&mf=…&busy=1&noGreet=1&noFile=1`), zur Laufzeit `__SIM.unplug()/plug()`, `__SIM.busy`, `__SIM.wedgeOnDelete`. Nur DEV (`import.meta.env.DEV`), nie im Build; `MIDI.connect()` wartet auf den Simulator (`MIDI.before`), damit im Sim-Test nie echtes WebMIDI angefasst wird. Vor jedem Live-Test am Gerät damit testen.
 
 ## MIC-Studio
 

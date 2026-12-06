@@ -17,6 +17,13 @@ import { DEVICEUI } from './ui/device';
 import { WAVE } from './ui/wave';
 import { fmtSec } from './ui/dom';
 import { registerServiceWorker } from './pwa';
+import { MIDI } from './midi/manager';
+
+// Dev-Hook: EP-133-Simulator (fake requestMIDIAccess) nur mit `npm run dev` und `?ko2sim`.
+// import.meta.env.DEV ist im Production-Build `false` → der Import fällt komplett heraus.
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('ko2sim')) {
+  MIDI.before = import('../tools/ko2sim.js').then(() => console.info('[KO-LAB] EP-133-Simulator aktiv (window.__SIM)'));
+}
 
 function frame(): void {
   if (bus.dirty) UI.refresh();

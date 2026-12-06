@@ -388,3 +388,22 @@ body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
 .ko-acts .key{min-height:46px;font-size:10.5px;padding:0 6px}
 #koConnect.on{background:var(--orange)}
 @media (max-width:1000px){ .ko-grid{grid-template-columns:minmax(0,1fr)} .ko-mem{grid-template-columns:minmax(0,1fr) auto} .ko-mem .mem-lbl{grid-column:1/-1} .ko-acts{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+/* ---------- K.O. II · PORTS / DIAGNOSE (Runde 5) ---------- */
+.v-head .v-name.bad{color:var(--orange)}
+.ko-diag{margin-top:14px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:#F1F1EC}
+.ko-diag summary{min-height:44px;display:flex;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:.14em;cursor:pointer;list-style:none}
+.ko-diag summary::-webkit-details-marker{display:none}
+.ko-diag summary::before{content:"▸";margin-right:8px;color:var(--ink2)}
+.ko-diag[open] summary::before{content:"▾"}
+.ko-diag[open]{padding-bottom:12px}
+.ko-ports{border-top:1px solid var(--line)}
+.ko-port{display:grid;grid-template-columns:40px minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:center;min-height:34px;font-size:10px;border-bottom:1px solid var(--line);text-transform:none;letter-spacing:.01em}
+.ko-port b{font-size:9.5px;letter-spacing:.12em;color:var(--ink2)}
+.ko-port .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ko-port span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ko-port.ko b{color:var(--orange)}
+.ko-port em{font-style:normal;color:var(--orange);font-weight:800}
+.ko-diag-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.ko-diag-row .ko-info{margin-left:0;flex:1 1 240px}
+@media (max-width:760px){ .ko-port{grid-template-columns:34px minmax(0,1fr);row-gap:2px;padding:6px 0} .ko-port span:not(.nm){grid-column:2} }

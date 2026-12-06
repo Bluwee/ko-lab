@@ -2,6 +2,7 @@
    WebMIDI-MANAGER – Geräteerkennung, Treiber-Zuordnung, Hot-Plug
    ===================================================================== */
 import { DRIVERS } from './drivers';
+import { KO2 } from './ko2Device';
 import { isKo2Port } from './ko2Sysex';
 import type { MidiDriver, MidiDriverContext, MidiEvent } from './types';
 
@@ -14,6 +15,8 @@ export interface MidiPort {
 
 export type MidiState = 'off' | 'na' | 'denied' | 'ready';
 
+export interface PortInfo { type: 'input' | 'output'; name: string; manufacturer: string; state: string; connection: string; driver: string; partner: string }
+
 export class MidiManager {
   access: MIDIAccess | null = null;
   ports: MidiPort[] = [];
@@ -21,6 +24,8 @@ export class MidiManager {
   /** App-Ereignisse (Pads, Noten, CC) */
   onEvent: (e: MidiEvent, port: MidiPort) => void = () => { /* von UI gesetzt */ };
   onChange: () => void = () => { /* von UI gesetzt */ };
+  /** Dev-Hook: Simulator muss geladen sein, bevor requestMIDIAccess fällt (nie echtes WebMIDI im Sim-Test) */
+  before: Promise<unknown> = Promise.resolve();
 
   get supported(): boolean { return typeof navigator !== 'undefined' && typeof navigator.requestMIDIAccess === 'function'; }
 
@@ -29,6 +34,7 @@ export class MidiManager {
    * „MIDI-Geräte steuern und neu programmieren“). Pads/Keys/Launchpad brauchen kein SysEx.
    */
   async connect(sysex = false): Promise<MidiState> {
+    await this.before;
     if (!this.supported) { this.state = 'na'; this.onChange(); return this.state; }
     if (this.access && (!sysex || this.access.sysexEnabled)) { this.bind(); return this.state; }
     try {
@@ -75,7 +81,7 @@ export class MidiManager {
       const driver = DRIVERS.find(d => d.match(input))!;
       const output = this.findOutput(input);
       const port = { input, output, driver } as MidiPort;
-      port.ctx = { output, name: input.name || '', sysex: !!this.access?.sysexEnabled, emit: e => this.onEvent(e, port) };
+      port.ctx = { input, output, name: input.name || '', sysex: !!this.access?.sysexEnabled, emit: e => this.onEvent(e, port) };
       input.onmidimessage = (e: MIDIMessageEvent) => {
         const data = e.data;
         if (!data || !data.length) return;
@@ -85,7 +91,27 @@ export class MidiManager {
       driver.attach?.(port.ctx);
       return port;
     });
+    KO2.portsScanned(this.ports.some(p => p.driver.id === 'ko2'), !!this.access.sysexEnabled);
     this.onChange();
+  }
+
+  /** Alle MIDI-Ports mit Treiber und gefundenem Gegenstück (Diagnose-Panel im K.O.-II-Tab) */
+  portInfo(): PortInfo[] {
+    if (!this.access) return [];
+    const ins = [...this.access.inputs.values()], outs = [...this.access.outputs.values()];
+    const pair = new Map<MIDIOutput, MIDIInput>();
+    const rows: PortInfo[] = ins.map(i => {
+      const o = i.state !== 'disconnected' ? this.findOutput(i) : null;
+      if (o) pair.set(o, i);
+      return { type: 'input', name: i.name || '', manufacturer: i.manufacturer || '', state: i.state, connection: i.connection,
+        driver: DRIVERS.find(d => d.match(i))?.id || '', partner: o ? o.name || '' : '' };
+    });
+    for (const o of outs) {
+      const i = pair.get(o);
+      rows.push({ type: 'output', name: o.name || '', manufacturer: o.manufacturer || '', state: o.state, connection: o.connection,
+        driver: i ? DRIVERS.find(d => d.match(i))?.id || '' : '', partner: i ? i.name || '' : '' });
+    }
+    return rows;
   }
 
   /** LED-Feedback an alle Controller, die es unterstützen */
