@@ -149,7 +149,22 @@ export interface Ko2Transport { send(frame: number[]): void }
 /* ---------- FILE-Client ---------- */
 export class Ko2Client {
   product = EP133_PRODUCT;
-  private reqId = 1;
+  /** Zufälliger Start: zwei Programme/Tabs mit derselben ID-Folge würden sich sonst Antworten „stehlen“ */
+  private reqId = 1 + Math.floor(Math.random() * 3800);
+  /** Eigene Request-IDs der letzten 60 s → Antworten mit fremder ID = anderes Programm greift zu */
+  private sent = new Map<number, number>();
+  /** Fremde Antworten (Sample-Tool, zweiter Tab …): Anzahl + Zeitpunkt der letzten */
+  foreign = { count: 0, last: 0 };
+  onForeign: () => void = () => { /* von KO2 gesetzt */ };
+
+  private nextId(): number {
+    const id = this.reqId++ & 0x0FFF;
+    if (this.reqId > 0x0FFF) this.reqId = 1;
+    const now = Date.now();
+    this.sent.set(id, now);
+    if (this.sent.size > 256) for (const [k, t] of this.sent) if (now - t > 60000) this.sent.delete(k);
+    return id;
+  }
   private waiters = new Set<(frame: number[]) => void>();
   private queue: Promise<unknown> = Promise.resolve();
   /** true nach einem Debug-Frame: bis zum Neuverbinden (nach Aus-/Einschalten) keine Zugriffe mehr */
@@ -174,6 +189,11 @@ export class Ko2Client {
   handle(frame: ArrayLike<number>): void {
     this.logFrame('in', frame);
     const d = body(frame);
+    // Antwort (kein Request-Bit) mit ID, die wir nie gesendet haben → anderes Programm spricht mit dem Gerät
+    if (isTeFrame(d) && d.length >= 8 && d[4] === 0x40 && !(d[5] & BIT_IS_REQUEST) && (d[5] & BIT_REQUEST_ID_AVAILABLE)) {
+      const id = ((d[5] & 0x1F) << 7) | d[6];
+      if (!this.sent.has(id)) { this.foreign.count++; this.foreign.last = Date.now(); this.onForeign(); }
+    }
     if (isDebugFrame(d)) this.wedged = ascii(d.slice(5)).trim() || 'debug';
     for (const w of [...this.waiters]) w(Array.from(frame));
   }
@@ -187,8 +207,7 @@ export class Ko2Client {
 
   private request(raw: number[], timeoutMs = 3000, command = CMD_FILE): Promise<number[]> {
     if (this.wedged) return Promise.reject(new Ko2DebugFrameError(this.wedged));
-    const id = this.reqId++ & 0x0FFF;
-    if (this.reqId > 0x0FFF) this.reqId = 1;
+    const id = this.nextId();
     return new Promise<number[]>((resolve, reject) => {
       let timer = 0 as ReturnType<typeof setTimeout> | 0;
       const done = () => { this.waiters.delete(waiter); if (timer) clearTimeout(timer); };
@@ -216,8 +235,7 @@ export class Ko2Client {
   greet(timeoutMs = 1500): Promise<Ko2Info> {
     return this.exclusive(() => {
       if (this.wedged) return Promise.reject(new Ko2DebugFrameError(this.wedged));
-      const id = this.reqId++ & 0x0FFF;
-      if (this.reqId > 0x0FFF) this.reqId = 1;
+      const id = this.nextId();
       return new Promise<Ko2Info>((resolve, reject) => {
         let timer = 0 as ReturnType<typeof setTimeout> | 0;
         const done = () => { this.waiters.delete(waiter); if (timer) clearTimeout(timer); };

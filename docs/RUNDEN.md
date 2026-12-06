@@ -26,7 +26,7 @@ Import vor dem ersten MIDI-Zugriff. Nie im Production-Build. Simulator um die Fe
 
 ---
 
-## Runde 5 · K.O. II zuverlässig verbinden (Windows) · GERÄT NÖTIG · Status: umgesetzt (v2.3), Simulator grün · **Abnahme am Gerät offen**
+## Runde 5 · K.O. II zuverlässig verbinden (Windows) · GERÄT NÖTIG · Status: v2.4, Simulator grün · **Abnahme 2–3 am Gerät offen**
 
 **Befund (06.12.):** Live-Seite, Chrome/Windows, Tab K.O. II → VERBINDEN → „K.O. II NICHT GEFUNDEN“.
 Die Meldung kommt aus `ui/device.ts` (`connect()`, 400-ms-Timeout), wenn `KO2.client` fehlt. Das passiert bei **drei
@@ -88,6 +88,16 @@ verschiedenen** Ursachen, die heute nicht unterschieden werden:
 
 Ausgangsname abweichend (`MIDIOUT2 (EP-133)`) → verbindet · `open()` wirft → `busy` · keine GREET-Antwort → `noanswer` ·
 GREET ok → Kopfzeile mit OS-Version · Kabel ab/an → `search` → `ready` · alle Runde-4-Abläufe weiter grün.
+
+**Abnahme am Gerät (06.12., v2.3):** 1 ✓ verbindet · 2 ✗ `PORT BELEGT` kommt nicht · 3 ✗ kein Auto-Reconnect (Klick geht).
+Ursache 2: Chrome teilt MIDI-Ports zwischen Tabs, Windows MIDI Services ist mehrfach nutzbar → `open()` wirft nie (H3 so nicht
+erkennbar). Ursache 3: `statechange` beim Ein-/Ausstecken unzuverlässig bzw. Gerät beim ersten Versuch noch nicht bereit.
+**Fix v2.4:** Web Lock (zweiter KO-LAB-Tab), Fremd-Antworten erkennen (Sample-Tool, solange es aktiv mit dem Gerät spricht),
+Port-Wächter + Wiederholversuche, Auto-Connect beim Start, Ereignis-Log in der Diagnose, Knopf DIAGNOSE im Tab-Kopf.
+Simulator: Kabel ab/an ohne `statechange` → erkannt nach ~1,1 s, `ready` nach Hochfahren · 6 s Bootzeit → 2. Versuch `ready` ·
+zweiter Tab → ZWEITER KO-LAB-TAB · Fremd-Antwort beim Verbinden → ANDERES PROGRAMM · Autostart ~1,1 s · Regression grün.
+**Abnahme 2–3 bitte mit v2.4 wiederholen.** Für 2: Sample-Tool in einem anderen Tab öffnen und dort etwas tun (Liste laden),
+dann in KO-LAB verbinden bzw. arbeiten → Warnung. Ein Sample-Tool, das nur offen ist und nichts sendet, bleibt unsichtbar.
 
 **Ergebnis Simulator (v2.3, 06.12.):** `EP-133 MIDI IN/OUT` (Microsoft) → `ready` in ~150 ms, Reihenfolge GREET → FILE INIT → LIST ·
 WinMM `MIDIIN2/MIDIOUT2 (EP-133)` → `ready` · `open()` wirft → `busy` (PORT BELEGT) · keine GREET-Antwort → trotzdem `ready` ·

@@ -2,6 +2,7 @@
 // Dev-Hook: `npm run dev` → http://localhost:5173/?ko2sim (nur DEV, nie im Production-Build).
 // Konfiguration per window.__SIMCFG oder URL: ?ko2sim&outName=MIDIOUT2%20(EP-133)&busy=1&noGreet=1&noFile=1
 // Laufzeit-Flags am window.__SIM: busy, noGreet, noFile, wedgeOnDelete · __SIM.unplug() / __SIM.plug() = Kabel ab/an
+// silent = Ein-/Ausstecken ohne statechange · bootMs = Gerät ignoriert SysEx so lange nach plug() · __SIM.foreign(n) = n Antworten auf fremde Anfragen (Sample-Tool)
 (() => {
   const p7 = raw => { const o = []; for (let i = 0; i < raw.length; i += 7) { let f = 0; const l = []; for (let b = 0; b < 7 && i + b < raw.length; b++) { if (raw[i + b] & 0x80) f |= 1 << b; l.push(raw[i + b] & 0x7f); } o.push(f, ...l); } return o; };
   const u7 = e => { const r = []; let i = 0; while (i < e.length) { const f = e[i++]; for (let b = 0; b < 7 && i < e.length; b++) { let v = e[i++]; if (f & (1 << b)) v |= 0x80; r.push(v); } } return r; };
@@ -22,6 +23,7 @@
     const hi = d[5] & 0x1f, lo = d[6], cmd = d[7], p = u7(d.slice(8));
     SIM.log.push(['rx', cmd, p[0]]);
     if (!SIM.connected) return;                 // Kabel ab
+    if (Date.now() < (SIM.bootUntil || 0)) return; // Gerät bootet noch
     if (cmd === 0x01) {                          // GREET: Status + packed7-Text key:value;…
       if (SIM.noGreet) return;
       const t = `chip_id:0x5A17;mode:normal;os_version:${SIM.os || '2.5.1'};product:EP-133;serial:TE0123456789;sku:TE032AS001;sw_version:${SIM.os || '2.5.1'}`;
@@ -51,7 +53,7 @@
   }
   function send(f) { setTimeout(() => listener && listener({ data: new Uint8Array(f) }), 2); }
   SIM.connected = true; SIM.opens = 0;
-  const fire = port => { if (access.onstatechange) access.onstatechange({ port }); };
+  const fire = port => { if (!SIM.silent && access.onstatechange) access.onstatechange({ port }); };
   // Windows-MIDI ist exklusiv: SIM.busy → open() wirft InvalidAccessError
   const openFn = port => async () => {
     SIM.opens++;
@@ -67,6 +69,7 @@
   output.open = openFn(output);
   const access = { sysexEnabled: false, inputs: new Map([['i', input]]), outputs: new Map([['o', output]]), onstatechange: null };
   SIM.unplug = () => { SIM.connected = false; for (const p of [input, output]) { p.state = 'disconnected'; p.connection = 'pending'; fire(p); } };
-  SIM.plug = () => { SIM.connected = true; for (const p of [input, output]) { p.state = 'connected'; p.connection = 'closed'; fire(p); } };
+  SIM.foreign = (n = 1) => { for (let k = 0; k < n; k++) { const id = 4000 + k; send([0xF0, 0, 0x20, 0x76, 0x33, 0x40, 0x20 | ((id >> 7) & 0x1f), id & 0x7f, 5, 0, ...p7([4, 0, 0]), 0xF7]); } };
+  SIM.plug = () => { SIM.connected = true; SIM.bootUntil = Date.now() + (SIM.bootMs || 0); for (const p of [input, output]) { p.state = 'connected'; p.connection = 'closed'; fire(p); } };
   navigator.requestMIDIAccess = async (o) => { SIM.sysexAsked = !!(o && o.sysex); access.sysexEnabled = access.sysexEnabled || !!(o && o.sysex); return access; };
 })();

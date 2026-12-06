@@ -3,7 +3,7 @@
    Links: KO-LAB-Samples auswählen → auf Slots übertragen. Rechts: Slots auf dem Gerät
    (Mehrfachauswahl, Vorhören, Umbenennen, Zurückholen, Löschen). Echter Speicherbalken.
    ===================================================================== */
-import { KO2, KO2_BANKS, KO2_STATE_MSG, bankOf } from '../midi/ko2Device';
+import { KO2, KO2_BANKS, bankOf } from '../midi/ko2Device';
 import { MIDI } from '../midi/manager';
 import { KO2_RATES, ko2RateLabel, type Ko2Rate } from '../midi/ko2Sysex';
 import { bus, status } from '../state/bus';
@@ -73,6 +73,12 @@ export const DEVICEUI = {
     $('#koUpload').addEventListener('click', () => { void this.upload(); });
     $('#koDiag').addEventListener('toggle', () => { this.sigDiag = ''; bus.dirty = true; });
     $('#koDiagCopy').addEventListener('click', () => { void this.copyDiag(); });
+    $('#koDiagBtn').addEventListener('click', () => {
+      const d = $('#koDiag') as HTMLDetailsElement;
+      d.open = true; this.sigDiag = ''; bus.dirty = true;
+      d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    void this.autoConnect();
     $('#koDelete').addEventListener('click', () => { void this.deleteSel(); });
     $('#koPull').addEventListener('click', () => { const s = [...this.dev.set].sort((a, b) => a - b); if (s.length) void KO2.pull(s); });
     $('#koNames').addEventListener('click', () => {
@@ -95,7 +101,27 @@ export const DEVICEUI = {
     if (st === 'denied') { KO2.manual = false; status('ZUGRIFF ABGELEHNT · IM BROWSER „MIDI-GERÄTE STEUERN“ ERLAUBEN (SCHLOSS-SYMBOL IN DER ADRESSLEISTE)', 'err', 8000); return; }
     const r = KO2.pending ? await KO2.pending : KO2.state;
     KO2.manual = false;
-    if (r !== 'ready' && r !== 'busy-op') status(KO2_STATE_MSG[r], 'err', 9000);
+    if (r !== 'ready' && r !== 'busy-op') status(KO2.msg(r), 'err', 9000);
+    bus.dirty = true;
+  },
+
+  /**
+   * Auto-Connect beim Start: nur wenn schon einmal erfolgreich verbunden wurde und der Browser das SysEx-Recht
+   * bereits erteilt hat (keine Abfrage ohne Knopfdruck). Danach übernimmt der Hot-Plug-Wächter.
+   */
+  async autoConnect(): Promise<void> {
+    let flag = false;
+    try { flag = localStorage.getItem('kolab.ko2auto') === '1'; } catch { /* ok */ }
+    if (!flag || !MIDI.supported) return;
+    const sim = import.meta.env.DEV && new URLSearchParams(location.search).has('ko2sim');
+    if (!sim) {
+      try {
+        const p = await navigator.permissions.query({ name: 'midi', sysex: true } as unknown as PermissionDescriptor);
+        if (p.state !== 'granted') return;
+      } catch { return; }
+    }
+    KO2.log('autostart');
+    await MIDI.connect(true);
     bus.dirty = true;
   },
 
@@ -114,8 +140,12 @@ export const DEVICEUI = {
       ko2: {
         state: KO2.state, lastError: KO2.lastError, greetError: KO2.greetError, portName: KO2.portName,
         greet: info, greetRaw: raw, slots: KO2.slots.length,
+        busyWhy: KO2.state === 'busy' ? KO2.busyWhy : undefined,
+        foreign: KO2.client ? { count: KO2.client.foreign.count, last: KO2.client.foreign.last ? new Date(KO2.client.foreign.last).toISOString().slice(11, 23) : '' } : null,
+        history: KO2.history.map(h => new Date(h.t).toISOString().slice(11, 23) + ' ' + h.ev),
         frames: KO2.frames.map(f => ({ t: new Date(f.t).toISOString().slice(11, 23), dir: f.dir, len: f.len, hex: f.hex })),
       },
+      midiEvents: MIDI.events.map(e => new Date(e.t).toISOString().slice(11, 23) + ' ' + e.ev),
     };
   },
   async copyDiag(): Promise<void> {
@@ -260,7 +290,7 @@ export const DEVICEUI = {
     if (sig === this.sigDev) return;
     this.sigDev = sig;
     if (!KO2.client && !KO2.slots.length) {
-      $('#koSlots').innerHTML = `<div class="ko-empty">${KO2.state === 'off' ? 'K.O. II PER USB-C ANSCHLIESSEN, EINSCHALTEN UND OBEN AUF „VERBINDEN“ TIPPEN' : esc(KO2_STATE_MSG[KO2.state])}${KO2.state === 'nooutput' || KO2.state === 'noanswer' ? '<br><br>UNTEN „PORTS · DIAGNOSE“ ÖFFNEN' : ''}</div>`;
+      $('#koSlots').innerHTML = `<div class="ko-empty">${KO2.state === 'off' ? 'K.O. II PER USB-C ANSCHLIESSEN, EINSCHALTEN UND OBEN AUF „VERBINDEN“ TIPPEN' : esc(KO2.msg())}${KO2.state === 'nooutput' || KO2.state === 'noanswer' ? '<br><br>UNTEN „PORTS · DIAGNOSE“ ÖFFNEN' : ''}</div>`;
       return;
     }
     let h = '', lastBank = '';

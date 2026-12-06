@@ -45,6 +45,19 @@ export const KO2_STATE_MSG: Record<Ko2State, string> = {
   wedged: 'FEHLERZUSTAND · GERÄT AUS/EIN, DANN NEU VERBINDEN',
 };
 
+/** Warum „belegt“? port = open() abgelehnt · tab = zweiter KO-LAB-Tab · foreign = fremde SysEx-Antworten (Sample-Tool …) */
+export type Ko2BusyWhy = 'port' | 'tab' | 'foreign';
+const BUSY_MSG: Record<Ko2BusyWhy, string> = {
+  port: KO2_STATE_MSG.busy,
+  tab: 'ZWEITER KO-LAB-TAB IST MIT DEM K.O. II VERBUNDEN · DORT SCHLIESSEN, DANN HIER NEU VERBINDEN',
+  foreign: 'ANDERES PROGRAMM GREIFT AUF DEN K.O. II ZU (Z. B. SAMPLE-TOOL) · SCHLIESSEN, DANN NEU VERBINDEN',
+};
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+/** Lauschfenster vor dem ersten Zugriff: fremde Antworten = anderes Programm aktiv */
+const LISTEN_MS = 400;
+/** Hot-Plug: Gerät nach dem Einstecken kurz hochfahren lassen, dann bis zu 4 Versuche */
+const AUTO_SETTLE_MS = 700, AUTO_RETRY_MS = 1500, AUTO_TRIES = 4;
+
 export interface UploadPlanItem { smp: Sample; slot: number; replaces: Ko2Slot | null }
 
 export const KO2 = {
@@ -65,6 +78,12 @@ export const KO2 = {
   manual: false,
   /** Rundlauf-Zähler: verwirft veraltete Verbindungsversuche (Kabel ab während des Aufbaus) */
   epoch: 0,
+  busyWhy: 'port' as Ko2BusyWhy,
+  /** Zustandsverlauf + Ereignisse für die Diagnose (max. 30) */
+  history: [] as { t: number; ev: string }[],
+  /** Web Lock „kolab-ko2“: nur ein KO-LAB-Tab spricht mit dem Gerät */
+  lockRelease: null as (() => void) | null,
+  foreignLogged: 0,
   state: 'off' as Ko2State,
   slots: [] as Ko2Slot[],
   /** Namen aus den Metadaten (LIST liefert nur Dateinamen) – bleibt über Listen-Aktualisierungen erhalten */
@@ -82,16 +101,48 @@ export const KO2 = {
   occupied(slot: number): Ko2Slot | null { return this.slots.find(s => s.slot === slot) || null; },
 
   pendingGone: false,
+  /** Meldung zum Zustand (bei „belegt“ mit Grund) */
+  msg(st?: Ko2State): string { const s = st ?? this.state; return s === 'busy' ? BUSY_MSG[this.busyWhy] : KO2_STATE_MSG[s]; },
+  log(ev: string): void { this.history.push({ t: Date.now(), ev }); if (this.history.length > 30) this.history.shift(); },
   /** Kopfzeile: `EP-133 · OS 2.5.1 · VERBUNDEN` */
   headline(): string {
     const f = this.info, prod = (f && (f.product || f.sku)) || '', os = f && (f.os_version || f.sw_version);
     const parts = [];
     if (prod || this.portName) parts.push((prod || this.portName).toUpperCase());
     if (os && (this.state === 'ready' || this.state === 'busy-op')) parts.push('OS ' + os.toUpperCase());
-    parts.push(this.state === 'ready' || this.state === 'busy-op' || this.state === 'connecting' ? KO2_STATE_MSG[this.state] : KO2_STATE_MSG[this.state].split(' · ')[0]);
+    const m = this.msg();
+    parts.push(this.state === 'ready' || this.state === 'busy-op' || this.state === 'connecting' ? m : m.split(' · ')[0]);
+    if (this.state === 'ready' && this.client && Date.now() - this.client.foreign.last < 10000) parts.push('⚠ FREMDZUGRIFF');
     return parts.join(' · ');
   },
-  setState(st: Ko2State): void { this.state = st; bus.dirty = true; },
+  setState(st: Ko2State): void {
+    if (st !== this.state) this.log(st + (st === 'busy' ? ':' + this.busyWhy : ''));
+    this.state = st; bus.dirty = true;
+  },
+
+  /** Web Lock holen (ifAvailable) – false = ein anderer KO-LAB-Tab hält das Gerät */
+  async takeLock(): Promise<boolean> {
+    if (this.lockRelease || typeof navigator === 'undefined' || !navigator.locks) return true;
+    return new Promise<boolean>(res => {
+      void navigator.locks.request('kolab-ko2', { ifAvailable: true }, lock => {
+        if (!lock) { res(false); return; }
+        res(true);
+        return new Promise<void>(r => { this.lockRelease = () => { this.lockRelease = null; r(); }; });
+      }).catch(() => res(true));
+    });
+  },
+  dropLock(): void { this.lockRelease?.(); },
+
+  /** Fremde SysEx-Antwort gesehen (Sample-Tool, zweiter Tab …) */
+  foreignSeen(): void {
+    if (this.state !== 'ready' && this.state !== 'busy-op') return;
+    const now = Date.now();
+    if (now - this.foreignLogged < 5000) { bus.dirty = true; return; }   // Meldung/Log höchstens alle 5 s
+    this.foreignLogged = now;
+    this.log('foreign');
+    status('⚠ ANDERES PROGRAMM GREIFT AUF DEN K.O. II ZU (SAMPLE-TOOL?) · BITTE SCHLIESSEN – GLEICHZEITIGE ZUGRIFFE KÖNNEN DAS GERÄT BLOCKIEREN', 'err', 8000);
+    bus.dirty = true;
+  },
 
   /**
    * Vom MIDI-Treiber aufgerufen, sobald ein K.O.-II-Eingang erkannt wurde (auch bei Hot-Plug).
@@ -100,18 +151,41 @@ export const KO2 = {
   attachPort(input: MIDIInput | null, output: MIDIOutput | null, name: string, sysex: boolean): void {
     this.pendingGone = false;
     this.portName = name;
+    const manual = this.manual;
     if (!sysex) { this.client = null; this.setState('nosysex'); return; }
     if (!output) { this.client = null; this.input = input; this.output = null; this.setState('nooutput'); return; }
-    if (this.output === output && (this.state === 'ready' || this.state === 'busy-op' || this.state === 'connecting')) return;
-    if (this.wedgedLock && !this.manual) { this.client = null; this.setState('wedged'); return; }
+    // Gleicher Port: laufenden Aufbau/Vorgang nie unterbrechen; „verbunden“ nur auf Knopfdruck neu aufbauen
+    if (this.output === output && (this.state === 'busy-op' || this.state === 'connecting' || (this.state === 'ready' && !manual))) return;
+    if (this.wedgedLock && !manual) { this.client = null; this.setState('wedged'); return; }
     this.manual = false;
-    this.pending = this.open(input, output);
+    this.log(manual ? 'connect:manual' : 'connect:auto');
+    this.pending = this.connectFlow(input, output, !manual);
   },
 
-  async open(input: MIDIInput | null, output: MIDIOutput): Promise<Ko2State> {
+  /** Automatisch (Hot-Plug/Start): kurz warten, bei „antwortet nicht“ mehrfach versuchen */
+  async connectFlow(input: MIDIInput | null, output: MIDIOutput, auto: boolean): Promise<Ko2State> {
     const ep = ++this.epoch;
+    this.setState('connecting');
+    if (auto) { await sleep(AUTO_SETTLE_MS); if (ep !== this.epoch) return this.state; }
+    for (let i = 1; ; i++) {
+      const r = await this.open(input, output, ep);
+      if (ep !== this.epoch || !auto || r !== 'noanswer' || i >= AUTO_TRIES) return r;
+      this.log('retry ' + (i + 1));
+      this.setState('connecting');
+      await sleep(AUTO_RETRY_MS);
+      if (ep !== this.epoch) return this.state;
+    }
+  },
+
+  async open(input: MIDIInput | null, output: MIDIOutput, ep: number): Promise<Ko2State> {
     this.input = input; this.output = output; this.client = null; this.info = null; this.greetRaw = ''; this.greetError = ''; this.lastError = '';
     this.setState('connecting');
+    if (!(await this.takeLock())) {
+      if (ep !== this.epoch) return this.state;
+      this.busyWhy = 'tab'; this.lastError = 'Web Lock kolab-ko2 belegt';
+      this.setState('busy');
+      return this.state;
+    }
     try {
       // Windows-MIDI ist exklusiv: belegter Port → InvalidAccessError
       if (input) await input.open();
@@ -120,12 +194,25 @@ export const KO2 = {
       if (ep !== this.epoch) return this.state;
       const err = e as DOMException;
       this.lastError = `${err.name || 'Error'}: ${err.message || ''}`.trim();
+      this.busyWhy = 'port';
+      this.dropLock();
       this.setState('busy');
       return this.state;
     }
     if (ep !== this.epoch) return this.state;
     const c = new Ko2Client({ send: frame => output.send(frame) });
+    c.onForeign = () => this.foreignSeen();
     this.client = c; this.frames = c.frames;
+    // Lauschen: Antworten auf fremde Anfragen = Sample-Tool o. Ä. ist gerade aktiv → nicht dazwischenfunken
+    await sleep(LISTEN_MS);
+    if (ep !== this.epoch) return this.state;
+    if (c.foreign.count) {
+      this.client = null; this.busyWhy = 'foreign';
+      this.lastError = `${c.foreign.count} fremde SysEx-Antwort(en) vor dem ersten Zugriff`;
+      this.dropLock();
+      this.setState('busy');
+      return this.state;
+    }
     try {
       const g = await c.greet(1500);
       this.info = g.fields; this.greetRaw = g.raw;
@@ -141,12 +228,14 @@ export const KO2 = {
       this.applyList(list);
       this.wedgedLock = false;
       this.setState('ready');
+      try { localStorage.setItem('kolab.ko2auto', '1'); } catch { /* ok */ }
       status(`${this.headline()} · ${list.length} SAMPLES · ${(this.usedBytes() / 1048576).toFixed(1)} MB BELEGT`, 'ok', 5000);
     } catch (e) {
       if (ep !== this.epoch) return this.state;
       if (e instanceof Ko2DebugFrameError) { this.fail(e); return this.state; }
       this.client = null;
       this.lastError = (e as Error).message || String(e);
+      this.dropLock();
       this.setState('noanswer');
     }
     return this.state;
@@ -168,6 +257,8 @@ export const KO2 = {
     const had = !!(this.client || this.output) || this.state === 'connecting';
     this.epoch++;
     this.client = null; this.input = null; this.output = null; this.slots = []; this.names.clear(); this.pending = null;
+    this.dropLock();
+    this.log('detach');
     if (this.state === 'wedged') { bus.dirty = true; return; }   // Sperre bleibt: nur manuell neu verbinden
     if (had && this.state !== 'nosysex') this.state = 'search';
     bus.dirty = true;
@@ -197,7 +288,8 @@ export const KO2 = {
     const c = this.client;
     if (!c || this.state === 'wedged') { status(this.state === 'wedged' ? 'ERST GERÄT AUS-/EINSCHALTEN UND NEU VERBINDEN' : 'K.O. II NICHT VERBUNDEN', 'err'); return null; }
     if (this.state === 'busy-op') { status('K.O. II IST NOCH BESCHÄFTIGT', 'err', 2000); return null; }
-    if (this.state !== 'ready') { status(KO2_STATE_MSG[this.state], 'err', 4000); return null; }
+    if (this.state !== 'ready') { status(this.msg(), 'err', 4000); return null; }
+    if (Date.now() - c.foreign.last < 3000) { status(BUSY_MSG.foreign, 'err', 6000); return null; }
     this.state = 'busy-op'; this.progress = { label, frac: 0 }; bus.dirty = true;
     try {
       const r = await fn(c);

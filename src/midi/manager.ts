@@ -26,6 +26,18 @@ export class MidiManager {
   onChange: () => void = () => { /* von UI gesetzt */ };
   /** Dev-Hook: Simulator muss geladen sein, bevor requestMIDIAccess fällt (nie echtes WebMIDI im Sim-Test) */
   before: Promise<unknown> = Promise.resolve();
+  /** Letzte 20 Port-Ereignisse (statechange + Wächter) für die Diagnose */
+  events: { t: number; ev: string }[] = [];
+  private sig = '';
+  private watch = 0 as ReturnType<typeof setInterval> | 0;
+
+  private logEv(ev: string): void { this.events.push({ t: Date.now(), ev }); if (this.events.length > 20) this.events.shift(); }
+  /** Fingerabdruck der verfügbaren Ports (ohne `connection`, sonst löst unser eigenes open() Schleifen aus) */
+  private portSig(): string {
+    if (!this.access) return '';
+    const all = [...this.access.inputs.values(), ...this.access.outputs.values()] as MIDIPort[];
+    return all.filter(p => p.state !== 'disconnected').map(p => p.type + ':' + p.id + ':' + p.name).sort().join('|');
+  }
 
   get supported(): boolean { return typeof navigator !== 'undefined' && typeof navigator.requestMIDIAccess === 'function'; }
 
@@ -40,9 +52,17 @@ export class MidiManager {
     try {
       if (this.access) this.access.onstatechange = null;
       this.access = await navigator.requestMIDIAccess({ sysex });
-      this.access.onstatechange = () => this.bind();
+      this.access.onstatechange = e => {
+        const p = (e as MIDIConnectionEvent).port;
+        if (p) this.logEv(`${p.type} „${p.name}“ ${p.state}/${p.connection}`);
+        if (this.portSig() !== this.sig) this.bind();   // reine open/close-Wechsel lösen keinen Neuaufbau aus
+      };
       this.state = 'ready';
       this.bind();
+      // Wächter: manche Windows-Treiber melden Ein-/Ausstecken nicht zuverlässig per statechange → Port-Liste vergleichen
+      if (!this.watch) this.watch = setInterval(() => {
+        if (this.access && this.portSig() !== this.sig) { this.logEv('wächter: port-liste geändert'); this.bind(); }
+      }, 1500);
     } catch {
       this.access = null;
       this.state = 'denied';
@@ -75,6 +95,7 @@ export class MidiManager {
 
   private bind(): void {
     if (!this.access) return;
+    this.sig = this.portSig();
     for (const p of this.ports) { p.input.onmidimessage = null; p.driver.detach?.(p.ctx); }
     const inputs = [...this.access.inputs.values()].filter(i => i.state !== 'disconnected');
     this.ports = inputs.map(input => {
