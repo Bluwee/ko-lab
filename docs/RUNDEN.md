@@ -116,7 +116,7 @@ Zugriffe, kein Lesen über EOF · Diagnose-JSON ohne volle Seriennummer · Simul
 
 ---
 
-## Runde 6 · Audio-Ein- und -Ausgabe · GERÄT NÖTIG (USB-Audio) · Status: offen
+## Runde 6 · Audio-Ein- und -Ausgabe · GERÄT NÖTIG (USB-Audio) · Status: v2.5, Browser-Test (gestubbte Geräte) grün · **Abnahme 1–4 am Gerät offen**
 
 **Befund (06.12.):** Ausgabe geht immer auf die Standard-Lautsprecher, keine Auswahl. MIC-Eingang funktioniert nicht
 (genaues Fehlerbild zuerst per Diagnose aus 6.2 klären). Seit **OS 2.5** ist der K.O. II ein class-compliant
@@ -162,6 +162,22 @@ Liste aller `audioinput`-Geräte. Dann die bekannten Fehlerquellen beheben:
   Onset-Erkennung auf den ersten Transienten (Fenster 150 ms) schneiden, Ausklang wie beim SEQ-Bounce auf den
   Anfang falten → `Sample.loop = true`, neutrale `INIT_SETTINGS`. Setzt voraus, dass der K.O. II auf MIDI-Clock
   hört (Geräteeinstellung – vor dem Bau am Gerät prüfen und hier dokumentieren).
+
+### Umsetzung v2.5 (Stand 06.12.)
+
+- 6.1: `audio/output.ts` (`OUTPUT`), Auswahl als Kopfzeilen-Dropdown `OUT: …` + Latenz-Chip (`… MS`). Ohne Namen
+  erscheint der Eintrag `→ GERÄTENAMEN FREIGEBEN …`. `ENGINE.onInit` wendet die gespeicherte Wahl beim Anlegen des
+  Kontexts an. Getrenntes Wunschgerät bleibt als `· GETRENNT` (ausgegraut) sichtbar, bis es zurückkommt.
+- 6.2: `MicInput.start(id, label)` wartet nie auf `resume()` (max. 250 ms), `OverconstrainedError` → per Label, sonst
+  Standard + Hinweis; `NotAllowedError` → Windows-Meldung, wenn die Ausnahme „system“ enthält oder das Browser-Recht
+  `granted` ist, sonst Chrome-Meldung. Knopf `AUDIO PAUSIERT · TIPPEN ZUM AKTIVIEREN` über dem MIC-Display.
+  `MIKROFON · DIAGNOSE` (einklappbar, `DIAGNOSE KOPIEREN`). Gerätename wird in `kolab.mic.deviceLabel` mitgespeichert.
+- 6.3: Kennzeichnung `K.O. II` in beiden Dropdowns, Schalter `WIEDERGABE ÜBER K.O. II` (K.O.-II-Tab, Abschnitt
+  AUDIO ÜBER USB), `VOM K.O. II AUFNEHMEN` (MIC-Tab). **Pattern sampeln nicht gebaut** – erst am Gerät prüfen, ob
+  der K.O. II auf MIDI-Clock (`0xFA`/`0xFC`) startet; Ergebnis bitte unter „Messwerte“ notieren.
+- Browser-Test mit gestubbten `enumerateDevices`/`getUserMedia`/`setSinkId`: Wahl vor/nach Kontextstart, Trennen →
+  Standard → Rückkehr, Schalter an/aus, Label-Wiederfinden, Standard-Fallback, Windows-/Chrome-/Belegt-Meldungen,
+  Aktivieren-Knopf bei `suspended`, Diagnose, Schnellwahl inkl. „nicht gefunden“.
 
 ### Abnahme am Gerät
 

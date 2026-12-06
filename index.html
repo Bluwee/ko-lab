@@ -31,6 +31,8 @@
       <button class="tab" data-tab="ko2"><span class="led"></span>K.O. II</button>
     </nav>
     <div class="top-meta">
+      <select class="tag tag-sel" id="outSel" aria-label="Ausgabegerät" title="Ausgabegerät für Vorschau, Pads, Keys, SEQ"></select>
+      <span class="tag" id="tagLat" title="Ausgabe-Latenz (Basis + Gerät)"></span>
       <span class="tag">16-BIT PCM</span>
       <span class="tag" id="tagRate">46.875 KHZ</span>
       <span class="tag" id="tagCtx">AUDIO: STANDBY</span>
@@ -238,6 +240,7 @@
             <div class="f-lbl" style="margin-top:0">EINGANG · INTERN / USB-C / AUDIO-INTERFACE</div>
             <select class="sel" id="micDevice" aria-label="Mikrofon auswählen"><option value="">STANDARD-MIKROFON</option></select>
             <div class="hint" id="micHint">KEIN MONITORING ÜBER LAUTSPRECHER (FEEDBACK-SCHUTZ) · KOPFHÖRER EMPFOHLEN</div>
+            <button class="key sm" id="micKo2" title="Eingang = K.O. II (USB-Audio ab OS 2.5), Gain 0 dB, Count-In aus">VOM K.O. II AUFNEHMEN</button>
           </div>
           <div id="knMicGain"></div>
           <div id="knMicBpm"></div>
@@ -249,7 +252,7 @@
 
         <div class="mic-disp" aria-label="Mikrofon-Display">
           <div class="mic-meter"><span class="mm-lbl">INPUT</span><div class="mem-bar mic-bar" id="micBar"></div><span class="mm-db" id="micDb">−∞ DB</span></div>
-          <div class="mic-stage"><canvas id="micCanvas" aria-label="Mikrofon-Anzeige"></canvas><div class="mic-ro" id="micRo"></div></div>
+          <div class="mic-stage"><canvas id="micCanvas" aria-label="Mikrofon-Anzeige"></canvas><div class="mic-ro" id="micRo"></div><button class="key orange mic-wake" id="micWake" hidden>AUDIO PAUSIERT · TIPPEN ZUM AKTIVIEREN</button></div>
           <div class="mic-foot"><span id="micFootL">MIC AUS</span><span id="micFootR"></span></div>
         </div>
 
@@ -303,6 +306,11 @@
           </div>
           <div class="hint">YIN-ANALYSE NACH DEM STOPPEN · MEDIAN-GLÄTTUNG GEGEN VIBRATO · NOTEN &lt; 80 MS (ATEM) WERDEN VERWORFEN · MIDI = SMF TYPE 0, TEMPO = BPM-REGLER</div>
         </div>
+        <details class="ko-diag" id="micDiag">
+          <summary>MIKROFON · DIAGNOSE</summary>
+          <div class="mic-diag" id="micDiagInfo"></div>
+          <div class="ko-diag-row"><span class="ko-info">AUDIO-ZUSTAND, SPUR-EINSTELLUNGEN, LETZTER FEHLER, ALLE EINGÄNGE</span><button class="key sm dark" id="micDiagCopy">DIAGNOSE KOPIEREN</button></div>
+        </details>
       </div>
     </section>
 
@@ -340,6 +348,9 @@
             <div class="f-lbl">UPLOAD-SAMPLERATE</div>
             <div class="pseg ko-banks" id="koRate"></div>
             <div class="hint" id="koRateHint"></div>
+            <div class="f-lbl">AUDIO ÜBER USB</div>
+            <button class="tg" id="koAudioOut"><span class="led"></span>WIEDERGABE ÜBER K.O. II</button>
+            <div class="hint" id="koAudioHint"></div>
             <div class="ko-plan" id="koPlan"></div>
             <button class="key orange wide" id="koUpload">AUF DEN K.O. II ÜBERTRAGEN</button>
           </div>

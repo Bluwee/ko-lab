@@ -67,3 +67,12 @@ body.mic-rec .mpanel[data-m="rec"],body.mic-tuner .mpanel[data-m="tuner"],body.m
   .hum-act{grid-template-columns:minmax(0,1fr)}
   .mic-meter{grid-template-columns:auto minmax(0,1fr) 62px}
 }
+
+/* ---------- Runde 6: Aktivieren-Knopf, Diagnose ---------- */
+.mic-wake{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;min-height:48px}
+.mic-wake[hidden]{display:none}
+#micKo2{margin-top:8px}
+.mic-diag{border-top:1px solid var(--line)}
+.mic-diag-r{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;min-height:30px;align-items:center;font-size:10px;border-bottom:1px solid var(--line);text-transform:none;letter-spacing:.01em}
+.mic-diag-r b{font-size:9.5px;letter-spacing:.12em;color:var(--ink2)}
+.mic-diag-r span{overflow-wrap:anywhere}

@@ -19,6 +19,7 @@ import { RACK } from './rack';
 import { SEQUI } from './seq';
 import { DEVICEUI } from './device';
 import { KO2 } from '../midi/ko2Device';
+import { OUTPUT, isKo2Audio } from '../audio/output';
 
 export const KNOBS = new Map<string, Knob>();
 
@@ -66,6 +67,20 @@ export const UI = {
     }).join('');
     // Speicher-Segmente (1 Segment = 1 MB)
     $('#memBar').innerHTML = '<span></span>'.repeat(64);
+
+    // Ausgabegerät (setSinkId) – nur wenn der Browser es kann
+    const outSel = $<HTMLSelectElement>('#outSel');
+    if (!OUTPUT.supported) { outSel.style.display = 'none'; $('#tagLat').style.display = 'none'; }
+    else {
+      OUTPUT.bind();
+      ENGINE.onInit.push(() => { void OUTPUT.onContext(); });
+      outSel.addEventListener('change', () => {
+        const v = outSel.value;
+        this.sigOut = '';
+        if (v === '__unlock') { void OUTPUT.unlockNames(); return; }
+        void OUTPUT.choose(v);
+      });
+    }
 
     bus.status = (m, k, h) => this.status(m, k, h);
     bus.onTransport = () => this.onTransport();
@@ -150,7 +165,30 @@ export const UI = {
     PLAY.refreshPads();
     if (STATE.tab === 'ko2') DEVICEUI.refresh();
     SEQUI.refreshNames();
+    this.renderOutput();
     bus.waveDirty = true;
+  },
+
+  sigOut: '',
+  renderOutput(): void {
+    if (!OUTPUT.supported) return;
+    const sel = $<HTMLSelectElement>('#outSel');
+    const want = OUTPUT.pref.deviceId, miss = OUTPUT.fallback && want && !OUTPUT.find(OUTPUT.pref);
+    const sig = OUTPUT.devices.map(d => d.deviceId + d.label).join('|') + '#' + OUTPUT.active + '#' + want + '#' + miss + '#' + OUTPUT.switching;
+    if (sig !== this.sigOut && document.activeElement !== sel) {
+      this.sigOut = sig;
+      const name = (l: string) => (isKo2Audio(l) ? 'K.O. II · ' : '') + l.toUpperCase();
+      const opts = [`<option value="">OUT: STANDARD (SYSTEM)</option>`];
+      OUTPUT.devices.forEach((d, i) => opts.push(`<option value="${esc(d.deviceId)}">OUT: ${esc(d.label ? name(d.label) : 'AUSGANG ' + (i + 1))}</option>`));
+      if (miss) opts.push(`<option value="${esc(want)}" disabled>OUT: ${esc((OUTPUT.pref.label || 'GERÄT').toUpperCase())} · GETRENNT</option>`);
+      if (OUTPUT.namesHidden) opts.push('<option value="__unlock">→ GERÄTENAMEN FREIGEBEN …</option>');
+      sel.innerHTML = opts.join('');
+      sel.value = OUTPUT.active && [...sel.options].some(o => o.value === OUTPUT.active) ? OUTPUT.active : '';
+      sel.classList.toggle('hot', !!OUTPUT.active || !!miss);
+      sel.title = 'Ausgabegerät für Vorschau, Pads, Keys, SEQ' + (OUTPUT.lastError ? ' · ' + OUTPUT.lastError : '');
+    }
+    const lat = OUTPUT.latencyMs();
+    $('#tagLat').textContent = lat == null ? 'LATENZ —' : `${lat} MS`;
   },
 
   chip(k: string, v: string, cls = '', title = ''): string {

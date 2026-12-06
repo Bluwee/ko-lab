@@ -11,7 +11,9 @@ import { toAudioBuffer, trimRecording } from '../audio/prepare';
 import { gainToDb, hzToMidi, median } from '../audio/util';
 import { downloadBlob, safeName } from '../audio/wav';
 import { analyzeHum, noteMidi, type HumAnalysis, type HumNote } from '../mic/hum';
-import { MIC_INPUT, MicError, deviceKind, listInputs, micSupport } from '../mic/input';
+import { MIC_INPUT, MIC_MSG, MicError, deviceKind, listInputs, micSupport } from '../mic/input';
+import { isKo2Audio } from '../audio/output';
+import { copyText } from './clip';
 import { KeyFinder, type KeyResult } from '../mic/keyfinder';
 import { MelodyPlayer, renderMelody, type Instrument, type MelodyNote } from '../mic/melody';
 import { buildSmf } from '../mic/smf';
@@ -30,7 +32,7 @@ type MicMode = 'rec' | 'tuner' | 'hum';
 type KeyScale = Exclude<ScaleId, 'off'>;
 
 interface MicPrefs {
-  mode: MicMode; deviceId: string; gainDb: number; bpm: number; countIn: boolean; autoTrim: boolean;
+  mode: MicMode; deviceId: string; deviceLabel: string; gainDb: number; bpm: number; countIn: boolean; autoTrim: boolean;
   inst: Instrument; snap: boolean; root: number; scale: KeyScale;
 }
 
@@ -38,7 +40,7 @@ const PROGRAM: Record<Instrument, number> = { rhodes: 4, bass: 38, pad: 89, samp
 const INST_LABEL: Record<Instrument, string> = { rhodes: 'RHODES', bass: 'SUBBASS', pad: 'DUSTYPAD', sample: 'SAMPLE' };
 
 export const MICUI = {
-  st: { mode: 'rec', deviceId: '', gainDb: 0, bpm: 90, countIn: true, autoTrim: true, inst: 'rhodes', snap: true, root: 0, scale: 'minor' } as MicPrefs,
+  st: { mode: 'rec', deviceId: '', deviceLabel: '', gainDb: 0, bpm: 90, countIn: true, autoTrim: true, inst: 'rhodes', snap: true, root: 0, scale: 'minor' } as MicPrefs,
   gainKnob: null as unknown as Knob,
   bpmKnob: null as unknown as Knob,
   cv: null as unknown as HTMLCanvasElement,
@@ -46,6 +48,8 @@ export const MICUI = {
   yin: null as Yin | null,
   wantOpen: false,
   opening: false,
+  devs: [] as MediaDeviceInfo[],
+  diagT: 0,
 
   /* Aufnahme (DIRECT REC + HUM) */
   rec: {
@@ -106,9 +110,17 @@ export const MICUI = {
 
     $('#micPower').addEventListener('click', () => { void (MIC_INPUT.open ? this.close(true) : this.open()); });
     $<HTMLSelectElement>('#micDevice').addEventListener('change', e => {
-      this.st.deviceId = (e.target as HTMLSelectElement).value; this.save();
+      this.st.deviceId = (e.target as HTMLSelectElement).value;
+      this.st.deviceLabel = this.devs.find(d => d.deviceId === this.st.deviceId)?.label || '';
+      this.save();
       if (MIC_INPUT.open) void this.open();
     });
+    // Autoplay-Sperre: Kontext läuft erst nach einer Geste
+    $('#micWake').textContent = MIC_MSG.suspended;
+    $('#micWake').addEventListener('click', () => { void ENGINE.ctx?.resume().then(() => { bus.dirty = true; }); });
+    $('#micKo2').addEventListener('click', () => { void this.fromKo2(); });
+    $('#micDiagCopy').addEventListener('click', () => { void MIC_INPUT.diagnose().then(d => copyText(JSON.stringify(d, null, 2), 'MIC-DIAGNOSE')); });
+    $('#micDiag').addEventListener('toggle', () => { this.diagT = 0; });
     navigator.mediaDevices?.addEventListener?.('devicechange', () => { void this.refreshDevices(); });
 
     $('#micModes').addEventListener('click', e => {
@@ -206,11 +218,12 @@ export const MICUI = {
     const sel = $<HTMLSelectElement>('#micDevice');
     let devs: MediaDeviceInfo[] = [];
     try { devs = await listInputs(); } catch { /* ok */ }
+    this.devs = devs = devs.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
     const cur = MIC_INPUT.open ? MIC_INPUT.deviceId : this.st.deviceId;
     const opts = ['<option value="">STANDARD-MIKROFON (SYSTEM)</option>'];
-    devs.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications').forEach((d, i) => {
+    devs.forEach((d, i) => {
       const label = d.label || `EINGANG ${i + 1} (NAME NACH FREIGABE SICHTBAR)`;
-      opts.push(`<option value="${esc(d.deviceId)}">${esc(label.toUpperCase())} · ${deviceKind(label)}</option>`);
+      opts.push(`<option value="${esc(d.deviceId)}">${isKo2Audio(label) ? 'K.O. II · ' : ''}${esc(label.toUpperCase())} · ${deviceKind(label)}</option>`);
     });
     sel.innerHTML = opts.join('');
     sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
@@ -223,22 +236,68 @@ export const MICUI = {
     if (this.opening) return false;
     this.opening = true; this.refresh();
     try {
-      await MIC_INPUT.start(this.st.deviceId);
+      await MIC_INPUT.start(this.st.deviceId, this.st.deviceLabel);
       MIC_INPUT.setGainDb(this.st.gainDb);
+      // Gerät per Name wiedergefunden → neue ID merken; Name immer mitspeichern
+      if (this.st.deviceId && !MIC_INPUT.fallbackNote) { this.st.deviceId = MIC_INPUT.deviceId; this.st.deviceLabel = MIC_INPUT.label; this.save(); }
       this.yin = new Yin(ENGINE.ctx!.sampleRate, { rmsGate: 0.004 });
       this.wantOpen = true;
       WAVE.levelSource = () => { const l = MIC_INPUT.level().peak; return [l, l]; };
       status('MIC AKTIV · ' + MIC_INPUT.label.toUpperCase(), 'ok', 2500);
       await this.refreshDevices();
+      if (MIC_INPUT.fallbackNote) { $('#micHint').textContent = MIC_INPUT.fallbackNote; $('#micHint').classList.add('hot'); status(MIC_INPUT.fallbackNote, 'err', 5000); }
+      this.diagT = 0;
       return true;
     } catch (e) {
       const msg = e instanceof MicError ? e.message : 'MIKROFON-FEHLER: ' + ((e as Error).message || e);
       status(msg, 'err', 7000);
       $('#micHint').textContent = msg; $('#micHint').classList.add('hot');
+      this.diagT = 0;
       return false;
     } finally {
       this.opening = false; this.refresh();
     }
+  },
+
+  /** VOM K.O. II AUFNEHMEN: Eingang = K.O. II, Gain 0 dB, Count-In aus, Direct Rec */
+  async fromKo2(): Promise<void> {
+    await this.refreshDevices();
+    let d = this.devs.find(x => isKo2Audio(x.label));
+    if (!d && this.devs.some(x => !x.label)) {
+      // Namen sind ohne Freigabe verborgen → einmal Standard öffnen, dann erneut suchen
+      if (!MIC_INPUT.open && !(await this.open())) return;
+      await this.refreshDevices();
+      d = this.devs.find(x => isKo2Audio(x.label));
+    }
+    if (!d) {
+      const msg = 'K.O. II NICHT ALS AUDIO-EINGANG GEFUNDEN · USB-AUDIO GIBT ES AB OS 2.5 · KABEL PRÜFEN';
+      status(msg, 'err', 6000); $('#micHint').textContent = msg; $('#micHint').classList.add('hot');
+      return;
+    }
+    this.st.deviceId = d.deviceId; this.st.deviceLabel = d.label;
+    this.st.gainDb = 0; this.gainKnob.set(0); MIC_INPUT.setGainDb(0);
+    this.st.countIn = false;
+    this.save();
+    this.setMode('rec');
+    if (await this.open()) status('EINGANG: K.O. II · GAIN 0 DB · COUNT-IN AUS · REC DRÜCKEN, DANN AM GERÄT SPIELEN', 'ok', 5000);
+  },
+
+  renderDiag(now: number): void {
+    const box = $('#micDiag') as HTMLDetailsElement;
+    if (!box.open || now - this.diagT < 1000) return;
+    this.diagT = now;
+    void MIC_INPUT.diagnose().then(d => {
+      const ctx = d.ctx as { state: string; sampleRate: number } | null, tr = d.track as { readyState: string; muted: boolean; settings: MediaTrackSettings } | null;
+      const le = MIC_INPUT.lastError;
+      const rows: Array<[string, string]> = [
+        ['AUDIO', ctx ? `${ctx.state.toUpperCase()} · ${(ctx.sampleRate / 1000).toFixed(1)} KHZ` : 'NOCH NICHT GESTARTET'],
+        ['RECHT', String(d.permission).toUpperCase()],
+        ['SPUR', tr ? `${tr.readyState.toUpperCase()}${tr.muted ? ' · STUMM' : ''} · ${tr.settings.channelCount ?? '?'} KANAL · ${tr.settings.sampleRate ? (tr.settings.sampleRate / 1000).toFixed(1) + ' KHZ' : '? KHZ'} · AEC ${tr.settings.echoCancellation ? 'AN' : 'AUS'} · NS ${tr.settings.noiseSuppression ? 'AN' : 'AUS'} · AGC ${tr.settings.autoGainControl ? 'AN' : 'AUS'}` : 'GESCHLOSSEN'],
+        ['FEHLER', le ? `${le.name}${le.constraint ? ' (' + le.constraint + ')' : ''} · ${le.message} · ${le.at.slice(11, 19)}` : '—'],
+        ...this.devs.map((x, i): [string, string] => [`IN ${i + 1}`, (x.label || '(NAME VERBORGEN)') + (x.deviceId === MIC_INPUT.deviceId && MIC_INPUT.open ? '  ◀ AKTIV' : '')]),
+      ];
+      $('#micDiagInfo').innerHTML = rows.map(([k, v]) => `<div class="mic-diag-r"><b>${k}</b><span>${esc(v)}</span></div>`).join('');
+    });
   },
 
   close(user = false): void {
@@ -509,6 +568,9 @@ export const MICUI = {
   /* ------------------------------------------------------------------ FRAME */
   frame(): void {
     const open = MIC_INPUT.open, now = performance.now();
+    const wake = $('#micWake');
+    if (wake.hidden !== !(open && MIC_INPUT.suspended)) wake.hidden = !(open && MIC_INPUT.suspended);
+    this.renderDiag(now);
     // Pegelmeter (48 Segmente, −60 … 0 dBFS)
     const lv = open ? MIC_INPUT.level() : { peak: 0, rms: 0 };
     const db = gainToDb(lv.peak), n = Math.max(0, Math.min(48, Math.round((db + 60) / 60 * 48)));

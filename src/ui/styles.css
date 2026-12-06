@@ -407,3 +407,7 @@ body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
 .ko-diag-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .ko-diag-row .ko-info{margin-left:0;flex:1 1 240px}
 @media (max-width:760px){ .ko-port{grid-template-columns:34px minmax(0,1fr);row-gap:2px;padding:6px 0} .ko-port span:not(.nm){grid-column:2} }
+
+/* ---------- AUSGABEGERÄT (Runde 6) ---------- */
+.tag-sel{appearance:none;-webkit-appearance:none;background:transparent;font-family:inherit;text-transform:uppercase;max-width:280px;min-height:28px;cursor:pointer;text-overflow:ellipsis;overflow:hidden}
+.tag-sel.hot{border-color:var(--anth);color:var(--ink)}

@@ -3,6 +3,8 @@
    Links: KO-LAB-Samples auswählen → auf Slots übertragen. Rechts: Slots auf dem Gerät
    (Mehrfachauswahl, Vorhören, Umbenennen, Zurückholen, Löschen). Echter Speicherbalken.
    ===================================================================== */
+import { copyText } from './clip';
+import { OUTPUT } from '../audio/output';
 import { KO2, KO2_BANKS, bankOf } from '../midi/ko2Device';
 import { MIDI } from '../midi/manager';
 import { KO2_RATES, ko2RateLabel, type Ko2Rate } from '../midi/ko2Sysex';
@@ -78,6 +80,7 @@ export const DEVICEUI = {
       d.open = true; this.sigDiag = ''; bus.dirty = true;
       d.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
+    $('#koAudioOut').addEventListener('click', () => { void this.toggleAudioOut(); });
     void this.autoConnect();
     $('#koDelete').addEventListener('click', () => { void this.deleteSel(); });
     $('#koPull').addEventListener('click', () => { const s = [...this.dev.set].sort((a, b) => a - b); if (s.length) void KO2.pull(s); });
@@ -148,18 +151,7 @@ export const DEVICEUI = {
       midiEvents: MIDI.events.map(e => new Date(e.t).toISOString().slice(11, 23) + ' ' + e.ev),
     };
   },
-  async copyDiag(): Promise<void> {
-    const json = JSON.stringify(this.diagnose(), null, 2);
-    try { await navigator.clipboard.writeText(json); status('DIAGNOSE IN DER ZWISCHENABLAGE · BITTE SENDEN', 'ok', 4000); return; } catch { /* Fallback */ }
-    const ta = document.createElement('textarea');
-    ta.value = json; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch { /* ok */ }
-    ta.remove();
-    status(ok ? 'DIAGNOSE IN DER ZWISCHENABLAGE · BITTE SENDEN' : 'KOPIEREN NICHT MÖGLICH · DIAGNOSE STEHT IN DER KONSOLE', ok ? 'ok' : 'err', 5000);
-    if (!ok) console.log(json);
-  },
+  async copyDiag(): Promise<void> { await copyText(JSON.stringify(this.diagnose(), null, 2)); },
   renderDiag(): void {
     const box = $('#koDiag') as HTMLDetailsElement;
     if (!box.open) return;
@@ -210,6 +202,25 @@ export const DEVICEUI = {
     this.sigDev = ''; bus.dirty = true;
   },
 
+  /** WIEDERGABE ÜBER K.O. II: Live-Kontext (Vorschau, Pads, SEQ) auf das USB-Audio-Gerät des K.O. II legen */
+  async toggleAudioOut(): Promise<void> {
+    if (!OUTPUT.supported) { status('AUSGABEGERÄT WÄHLEN KANN DIESER BROWSER NICHT (CHROME/EDGE AB 110)', 'err', 5000); return; }
+    const on = !!OUTPUT.active && OUTPUT.active === OUTPUT.ko2()?.deviceId;
+    if (on) { await OUTPUT.choose(''); bus.dirty = true; return; }
+    await OUTPUT.refresh();
+    if (!OUTPUT.ko2() && OUTPUT.namesHidden) await OUTPUT.unlockNames();
+    const d = OUTPUT.ko2();
+    if (!d) { status('K.O. II NICHT ALS AUDIO-AUSGANG GEFUNDEN · ' + this.audioHint(), 'err', 6000); bus.dirty = true; return; }
+    await OUTPUT.choose(d.deviceId);
+    bus.dirty = true;
+  },
+  audioHint(): string {
+    const os = KO2.info?.os_version || KO2.info?.sw_version || '';
+    const old = /^(\d+)\.(\d+)/.exec(os);
+    if (old && (+old[1] < 2 || (+old[1] === 2 && +old[2] < 5))) return `USB-AUDIO AB OS 2.5 · GERÄT HAT OS ${os}`;
+    return OUTPUT.namesHidden ? 'GERÄTENAMEN NOCH VERBORGEN · MIKROFON-ZUGRIFF ERLAUBEN' : 'USB-AUDIO AB OS 2.5 · KABEL PRÜFEN';
+  },
+
   /** Wird aus UI.refresh aufgerufen, wenn der Tab sichtbar ist */
   refresh(): void {
     const st = KO2.state, busy = st === 'busy-op', live = st === 'ready' || busy;
@@ -248,6 +259,11 @@ export const DEVICEUI = {
     $('#koRateHint').textContent = KO2.uploadRate === 46875
       ? 'NATIVE RATE DES K.O. II · VOLLE BANDBREITE'
       : `${ko2RateLabel(KO2.uploadRate)} · CA. ${Math.round((1 - KO2.uploadRate / 46875) * 100)} % WENIGER SPEICHER · BRAUCHT OS 2.5 · BANDBREITE BIS ${(KO2.uploadRate / 2000).toFixed(1)} KHZ`;
+    const ko2Out = OUTPUT.ko2(), audioOn = !!ko2Out && OUTPUT.active === ko2Out.deviceId;
+    $('#koAudioOut').classList.toggle('on', audioOn);
+    $('#koAudioHint').textContent = !OUTPUT.supported ? 'BROWSER KANN KEIN AUSGABEGERÄT WÄHLEN'
+      : audioOn ? `VORSCHAU, PADS, KEYS UND SEQ KLINGEN AUS DEM K.O. II · ${OUTPUT.latencyMs() ?? '—'} MS`
+      : ko2Out ? 'K.O. II ALS AUDIO-AUSGANG ERKANNT' : 'K.O. II NICHT ALS AUDIO-GERÄT GEFUNDEN · ' + this.audioHint();
     ($('#koUpload') as HTMLButtonElement).textContent = plan.length ? `${plan.length} SAMPLE${plan.length > 1 ? 'S' : ''} AUF DEN K.O. II ÜBERTRAGEN` : 'AUF DEN K.O. II ÜBERTRAGEN';
     // Upload-Plan
     if (!plan.length) $('#koPlan').innerHTML = this.src.set.size ? 'KEIN FREIER SLOT AB DIESEM START-SLOT' : 'LINKS SAMPLES MARKIEREN, DANN ZIEL-BANK ODER START-SLOT WÄHLEN.';

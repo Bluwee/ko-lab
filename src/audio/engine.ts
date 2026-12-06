@@ -41,6 +41,8 @@ export const ENGINE = {
   rebuildTimer: 0 as ReturnType<typeof setTimeout> | 0,
   /** Wird aufgerufen, sobald die Worklets im Live-Kontext bereitstehen (Live-Bus baut neu) */
   onWorklets: [] as Array<(ok: boolean) => void>,
+  /** Wird einmal nach dem Anlegen des Live-Kontexts aufgerufen (z. B. Ausgabegerät anwenden) */
+  onInit: [] as Array<(ctx: AudioContext) => void>,
 
   init(): AudioContext {
     if (this.ctx) return this.ctx;
@@ -60,6 +62,7 @@ export const ENGINE = {
       bus.onAudioInit(ctx);
     });
     bus.onAudioInit(ctx);
+    this.onInit.forEach(f => f(ctx));
     return ctx;
   },
 

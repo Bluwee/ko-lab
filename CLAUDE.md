@@ -24,12 +24,12 @@ Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*.
 | Ordner | Inhalt |
 |---|---|
 | `state/` | `settings.ts` (Datenmodell Werkstatt + FX, `INIT_SETTINGS`), `store.ts` (`STATE`, Samples, `current()`/`holder()`, `Sample.loop` für nahtlose Loops), `music.ts` (Skalen, Akkorde, Scale-Snap), `bus.ts` (entkoppelt Audio/MIC/MIDI von der UI: `dirty`, `status()`, `onTransport()`) |
-| `audio/` | `graph.ts` **Shared DSP Graph**, `engine.ts` (Vorschau, A/B, Loop, Meter), `live.ts` (Live-FX-Bus für Pads/Keys/Slices/Melodien), `render.ts` (Offline-Export + Hintergrund-Analyse), `prepare.ts` (Auto-Trim, Zero-Crossing, Region-Puffer, `trimRecording`), `synths.ts` (Rhodes, Sub Bass, Dusty Pad), `wav.ts` (16-Bit-PCM + TPDF-Dither), `capture.ts` (Recorder-Abgriff), `procedural.ts` (Hall-IR, Crackle-Puffer, 2×-Dezimation), `demo.ts`, `starterKit.ts` (6 One-Shots per `OfflineAudioContext`), `sequencer.ts` (16-Step-Lookahead-Scheduler, Swing, Grooves, Offline-Bounce) |
+| `audio/` | `graph.ts` **Shared DSP Graph**, `engine.ts` (Vorschau, A/B, Loop, Meter), `live.ts` (Live-FX-Bus für Pads/Keys/Slices/Melodien), `render.ts` (Offline-Export + Hintergrund-Analyse), `prepare.ts` (Auto-Trim, Zero-Crossing, Region-Puffer, `trimRecording`), `synths.ts` (Rhodes, Sub Bass, Dusty Pad), `wav.ts` (16-Bit-PCM + TPDF-Dither), `capture.ts` (Recorder-Abgriff), `procedural.ts` (Hall-IR, Crackle-Puffer, 2×-Dezimation), `demo.ts`, `starterKit.ts` (6 One-Shots per `OfflineAudioContext`), `sequencer.ts` (16-Step-Lookahead-Scheduler, Swing, Grooves, Offline-Bounce), `output.ts` (Ausgabegerät per `setSinkId`) |
 | `audio/worklets/` | `crusher.worklet.ts` (Bits + Sample-Rate-Reduktion), `tape.worklet.ts` (ADAA-Sättigung + Vinyl-Crackle), `recorder.worklet.ts`, `loader.ts` (lädt in jeden Live-/Offline-Kontext, Fallback) |
 | `presets/` | 9 klassische + 3 Hip-Hop/Soul-Presets (`J Dilla Swing Warmth`, `Lo-Fi Tape Loop`, `Crisp Vinyl Snare`) |
 | `midi/` | `manager.ts` (WebMIDI, Hot-Plug, SysEx nur auf Anfrage), `drivers.ts` (K.O. II, Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks), `ko2Sysex.ts` (EP-133-SysEx: packed7, Framing, FILE-Client), `ko2Device.ts` (Geräte-Dienst: Slots, Speicher, Upload/Löschen/Vorhören/Zurückholen) |
 | `mic/` | `input.ts` (Geräteauswahl, Gain, kein Monitoring), `yin.ts` (Pitch 70–1100 Hz), `keyfinder.ts` (Krumhansl-Schmuckler), `hum.ts` (Offline-Melodie-Extraktion), `melody.ts` (Live-Player + Offline-Render), `smf.ts` (SMF Type 0) |
-| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `folder.ts`, `styles.css`, `mic.css` |
+| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
 
 Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur wenn `bus.dirty`), Waveform, Meter, den MIC-Tab und den SEQ-Playhead (`SEQUI.frame()` läuft immer, damit die Playhead-Queue auch in anderen Tabs abgebaut wird).
 
@@ -91,10 +91,21 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
 - **Diagnose:** K.O.-II-Tab → PORTS · DIAGNOSE (alle Ports mit Treiber/Gegenstück) und DIAGNOSE KOPIEREN (JSON inkl. der letzten 20 SysEx-Frames aus dem Ringpuffer in `Ko2Client`).
 - **Simulator:** `npm run dev` → `http://localhost:5173/?ko2sim` (optional `&inName=…&outName=…&mf=…&busy=1&noGreet=1&noFile=1`), zur Laufzeit `__SIM.unplug()/plug()`, `__SIM.busy`, `__SIM.wedgeOnDelete`. Nur DEV (`import.meta.env.DEV`), nie im Build; `MIDI.connect()` wartet auf den Simulator (`MIDI.before`), damit im Sim-Test nie echtes WebMIDI angefasst wird. Vor jedem Live-Test am Gerät damit testen.
 
+## Audio-Ausgabe (Runde 6)
+
+- `audio/output.ts` (`OUTPUT`): Ausgabegerät des **einen** Live-`AudioContext` per `setSinkId` (nur Chrome/Edge ≥ 110,
+  sonst Auswahl ausgeblendet). Offline-Renders bleiben unberührt. Umschalten mit 20-ms-Fade auf `ENGINE.out`.
+- Wahl in `kolab.audio` (`deviceId` + `label`), angewandt über `ENGINE.onInit`; `devicechange` → Rückfall auf
+  Standard bzw. automatische Rückkehr. Gerätenamen erst nach Mikrofon-Freigabe (`OUTPUT.unlockNames()`).
+- K.O. II als USB-Audio (ab OS 2.5): `isKo2Audio(label)`; Schalter im K.O.-II-Tab, Schnellwahl im MIC-Tab.
+
 ## MIC-Studio
 
 - Kein Lautsprecher-Monitoring: Mikrofon → Gain → Analyser/Capture → **stummer Sink** (Gain 0). Count-In-Klicks gehen auf die Lautsprecher, die Aufnahme wird sample-genau ab der „Eins“ geschnitten (`Capture.firstFrame`).
-- `getUserMedia` ohne Echo-Cancellation/Noise-Suppression/AGC. Mikrofon wird beim Verlassen des Tabs freigegeben und beim Zurückkehren wieder geöffnet.
+- `getUserMedia` ohne Echo-Cancellation/Noise-Suppression/AGC, ohne `sampleRate`-Constraint. Nie auf `ctx.resume()` warten
+  (ohne Geste hängt es) → `MIC_INPUT.suspended` zeigt `TIPPEN ZUM AKTIVIEREN`. Veraltete ID (`OverconstrainedError`) →
+  per Label (`kolab.mic.deviceLabel`), sonst Standard + Hinweis. Fehlermeldungen unterscheiden Windows-Datenschutz und
+  Chrome-Sperre (`MIC_MSG`). Diagnose: MIC-Tab → MIKROFON · DIAGNOSE. Mikrofon wird beim Verlassen des Tabs freigegeben und beim Zurückkehren wieder geöffnet.
 - Hum-Analyse: Dezimation auf ~16 kHz, YIN im 10-ms-Raster, adaptives Gate (max. −12 dB unter Spitze), Oktavfehler-Korrektur, Median-Glättung (5 Frames), Segmentierung mit Hysterese + Onset-Erkennung, Noten < 80 ms verworfen.
 
 ## Roadmap
