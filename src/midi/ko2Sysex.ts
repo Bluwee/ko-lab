@@ -28,6 +28,10 @@ const GET_PAGE_BYTES = 324;
 const PUT_CHUNK_FALLBACK = 433;
 /** Ein Gerät mit 128 MB (aktuelle Hardware); ältere Geräte: 64 MB */
 export const KO2_NATIVE_RATE = 46875;
+/** Upload-Sampleraten: 46,875 kHz nativ, 32 / 26,25 kHz ab OS 2.5 (Speicher sparen) */
+export const KO2_RATES = [46875, 32000, 26250] as const;
+export type Ko2Rate = typeof KO2_RATES[number];
+export const ko2RateLabel = (r: number): string => r === 46875 ? '46,875 KHZ' : r === 26250 ? '26,25 KHZ' : (r / 1000).toFixed(0) + ' KHZ';
 
 /* ---------- packed7 ---------- */
 /** 8-Bit-Rohdaten → MIDI-taugliche 7-Bit-Gruppen (Flag-Byte + bis zu 7 Datenbytes; Bit 0 = erstes Byte) */

@@ -5,7 +5,7 @@
    ===================================================================== */
 import { KO2, KO2_BANKS, bankOf } from '../midi/ko2Device';
 import { MIDI } from '../midi/manager';
-import { KO2_NATIVE_RATE } from '../midi/ko2Sysex';
+import { KO2_RATES, ko2RateLabel, type Ko2Rate } from '../midi/ko2Sysex';
 import { bus, status } from '../state/bus';
 import { STATE } from '../state/store';
 import { estimateExport } from './app';
@@ -46,6 +46,8 @@ export const DEVICEUI = {
     $('#koSrcNone').addEventListener('click', () => { this.src.clear(); bus.dirty = true; });
     $('#koAll').addEventListener('click', () => this.selectAll());
     $('#koNone').addEventListener('click', () => { this.dev.clear(); bus.dirty = true; });
+    $('#koRate').innerHTML = KO2_RATES.map(r => `<button data-v="${r}">${ko2RateLabel(r)}<small>${r === 46875 ? 'STANDARD' : 'AB OS 2.5'}</small></button>`).join('');
+    $('#koRate').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('button'); if (b) KO2.setUploadRate(Number(b.dataset.v) as Ko2Rate); });
     $('#koSkip').addEventListener('click', () => { this.skip = !this.skip; bus.dirty = true; });
     $('#koStart').addEventListener('input', () => { bus.dirty = true; });
     $('#koTargetBank').addEventListener('click', e => {
@@ -160,12 +162,16 @@ export const DEVICEUI = {
     ['#koDelete', '#koPull', '#koNames'].forEach(id => { ($(id) as HTMLButtonElement).disabled = !can || (id !== '#koNames' && !this.dev.set.size); });
     ($('#koRename') as HTMLButtonElement).disabled = !can || this.dev.set.size !== 1;
     $('#koSkip').classList.toggle('on', this.skip);
+    document.querySelectorAll('#koRate button').forEach(b => b.classList.toggle('on', Number((b as HTMLElement).dataset.v) === KO2.uploadRate));
+    $('#koRateHint').textContent = KO2.uploadRate === 46875
+      ? 'NATIVE RATE DES K.O. II · VOLLE BANDBREITE'
+      : `${ko2RateLabel(KO2.uploadRate)} · CA. ${Math.round((1 - KO2.uploadRate / 46875) * 100)} % WENIGER SPEICHER · BRAUCHT OS 2.5 · BANDBREITE BIS ${(KO2.uploadRate / 2000).toFixed(1)} KHZ`;
     ($('#koUpload') as HTMLButtonElement).textContent = plan.length ? `${plan.length} SAMPLE${plan.length > 1 ? 'S' : ''} AUF DEN K.O. II ÜBERTRAGEN` : 'AUF DEN K.O. II ÜBERTRAGEN';
     // Upload-Plan
     if (!plan.length) $('#koPlan').innerHTML = this.src.set.size ? 'KEIN FREIER SLOT AB DIESEM START-SLOT' : 'LINKS SAMPLES MARKIEREN, DANN ZIEL-BANK ODER START-SLOT WÄHLEN.';
     else {
       const repl = plan.filter(p => p.replaces).length;
-      $('#koPlan').innerHTML = `<b>${plan.length}</b> → SLOTS <b>${plan.map(p => p.slot).slice(0, 8).join(', ')}${plan.length > 8 ? ' …' : ''}</b> · CA. <b>${fmtBytes(Math.max(0, planBytes))}</b> · 46,875 KHZ / 16 BIT`
+      $('#koPlan').innerHTML = `<b>${plan.length}</b> → SLOTS <b>${plan.map(p => p.slot).slice(0, 8).join(', ')}${plan.length > 8 ? ' …' : ''}</b> · CA. <b>${fmtBytes(Math.max(0, planBytes))}</b> · ${ko2RateLabel(KO2.uploadRate)} / 16 BIT`
         + (repl ? ` · <span class="warn">ERSETZT ${repl} BELEGTE SLOT${repl > 1 ? 'S' : ''}</span>` : '')
         + (used + planBytes > cap ? ' · <span class="warn">PASST NICHT IN DEN SPEICHER</span>' : '');
     }
@@ -179,7 +185,7 @@ export const DEVICEUI = {
 
   estBytes(id: number): number {
     const s = STATE.samples.find(x => x.id === id); if (!s) return 0;
-    return Math.round(estimateExport(s).bytes * KO2_NATIVE_RATE / s.settings.workshop.rate);
+    return Math.round(estimateExport(s).bytes * KO2.uploadRate / s.settings.workshop.rate);
   },
 
   renderSrc(): void {

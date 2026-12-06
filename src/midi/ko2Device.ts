@@ -6,7 +6,7 @@ import { renderSample } from '../audio/render';
 import { bus, status } from '../state/bus';
 import { INIT_SETTINGS, clone } from '../state/settings';
 import { addSample, holder, type Sample } from '../state/store';
-import { KO2_NATIVE_RATE, Ko2Client, Ko2DebugFrameError, ko2Name, toPcm16, type Ko2Slot } from './ko2Sysex';
+import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, toPcm16, type Ko2Rate, type Ko2Slot } from './ko2Sysex';
 
 /** Werkseitige Bänke laut Gerät/Sample-Tool (Hunderter-Blöcke) */
 export const KO2_BANKS = [
@@ -37,10 +37,13 @@ export const KO2 = {
   names: new Map<number, string>(),
   /** Kapazität in MB (128 = aktuelle Hardware, 64 = erste Geräte) */
   capacityMb: (() => { try { return Number(localStorage.getItem('kolab.ko2mem')) === 64 ? 64 : 128; } catch { return 128; } })(),
+  /** Upload-Samplerate (Standard 46,875 kHz; 32 / 26,25 kHz ab OS 2.5) */
+  uploadRate: ((): Ko2Rate => { try { const r = Number(localStorage.getItem('kolab.ko2rate')); return (KO2_RATES as readonly number[]).includes(r) ? r as Ko2Rate : KO2_NATIVE_RATE; } catch { return KO2_NATIVE_RATE; } })(),
   progress: { label: '', frac: 0 },
   lastError: '',
 
   setCapacity(mb: 64 | 128): void { this.capacityMb = mb; try { localStorage.setItem('kolab.ko2mem', String(mb)); } catch { /* ok */ } bus.dirty = true; },
+  setUploadRate(r: Ko2Rate): void { this.uploadRate = r; try { localStorage.setItem('kolab.ko2rate', String(r)); } catch { /* ok */ } bus.dirty = true; },
   usedBytes(): number { return this.slots.reduce((a, s) => a + s.bytes, 0); },
   occupied(slot: number): Ko2Slot | null { return this.slots.find(s => s.slot === slot) || null; },
 
@@ -129,19 +132,20 @@ export const KO2 = {
     return out;
   },
 
-  /** Rendert jedes Sample exakt wie der WAV-Export (aber immer 46,875 kHz) und überträgt es */
+  /** Rendert jedes Sample exakt wie der WAV-Export (renderSample), nur mit der gewählten Upload-Rate, und überträgt es */
   async upload(plan: UploadPlanItem[]): Promise<number> {
     let done = 0;
+    const rate = this.uploadRate;
     await this.run('ÜBERTRAGUNG', async c => {
       for (let i = 0; i < plan.length; i++) {
         const { smp, slot } = plan[i];
         this.progress = { label: `RENDER ${i + 1}/${plan.length} · ${smp.name}`, frac: i / plan.length }; bus.dirty = true;
-        const target: Sample = smp.settings.workshop.rate === KO2_NATIVE_RATE ? smp
-          : { ...smp, settings: { ...smp.settings, workshop: { ...smp.settings.workshop, rate: KO2_NATIVE_RATE } }, analysis: null };
+        const target: Sample = smp.settings.workshop.rate === rate ? smp
+          : { ...smp, settings: { ...smp.settings, workshop: { ...smp.settings.workshop, rate } }, analysis: null };
         const r = await renderSample(target);
         const pcm = toPcm16(r.channels);
         await c.uploadSound(slot, pcm, {
-          name: smp.name, channels: r.ch === 2 ? 2 : 1, samplerate: KO2_NATIVE_RATE,
+          name: smp.name, channels: r.ch === 2 ? 2 : 1, samplerate: r.sampleRate, // echte Rate des Renders
           onProgress: f => { this.progress = { label: `SLOT ${slot} · ${smp.name}`, frac: (i + f) / plan.length }; bus.dirty = true; },
         });
         this.names.set(slot, ko2Name(smp.name));
