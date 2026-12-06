@@ -13,7 +13,8 @@ export const ko2Driver: MidiDriver = {
   id: 'ko2',
   label: 'K.O. II',
   needsSysex: true,
-  match: input => isKo2Port(input.name),
+  // Name enthält EP-133/K.O. II; Fallback: Hersteller (falls Windows den Namen verfremdet)
+  match: input => isKo2Port(input.name) || (/teenage/i.test(input.manufacturer || '') && /133|k\.?\s?o/i.test(input.name || '')),
   attach(ctx) { KO2.attachPort(ctx.output, ctx.name, ctx.sysex); },
   detach() { KO2.maybeGone(); },
   onMessage: () => true,

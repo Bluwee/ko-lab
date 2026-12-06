@@ -2,6 +2,7 @@
    WebMIDI-MANAGER – Geräteerkennung, Treiber-Zuordnung, Hot-Plug
    ===================================================================== */
 import { DRIVERS } from './drivers';
+import { isKo2Port } from './ko2Sysex';
 import type { MidiDriver, MidiDriverContext, MidiEvent } from './types';
 
 export interface MidiPort {
@@ -56,7 +57,14 @@ export class MidiManager {
       || outs.find(o => o.name === input.name)
       || outs.find(o => normPortName(o.name) === n && sameMf(o))
       || outs.find(o => normPortName(o.name) === n)
-      || null;
+      || this.onlyKo2Output(input, outs);
+  }
+
+  /** Letzte Stufe, nur für den K.O. II: der einzige EP-133-Ausgang (mehrere → gleicher Hersteller zuerst) */
+  private onlyKo2Output(input: MIDIInput, outs: MIDIOutput[]): MIDIOutput | null {
+    if (!isKo2Port(input.name)) return null;
+    const ko = outs.filter(o => isKo2Port(o.name));
+    return ko.length === 1 ? ko[0] : ko.find(o => o.manufacturer === input.manufacturer) || ko[0] || null;
   }
 
   private bind(): void {
