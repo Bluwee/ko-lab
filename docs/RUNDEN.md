@@ -1,8 +1,8 @@
 # KO-LAB – Rundenplan (Stand 06.12.2026)
 
 > Für Claude Code. **Eine Runde = ein abgeschlossener, getesteter, gepushter Stand.** Nicht vorgreifen, nicht mischen.
-> Reihenfolge: **Runde 5 → Runde 6 → Runde 7.** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
-> Bereits angefangene Arbeit an Ordnern/Kits liegt auf einem eigenen Branch und wird in **Runde 7** fortgesetzt.
+> Reihenfolge: **Runde 5 → Runde 6 → Runde 7 → Runde 8.** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
+> Bereits angefangene Arbeit an Ordnern/Kits liegt auf einem eigenen Branch und wird in **Runde 8** fortgesetzt.
 > Ergänzt `docs/BACKLOG.md` (Nutzerfeedback). `CLAUDE.md`-Regeln gelten weiter (Shared DSP, Touch, SysEx).
 
 ## Ablauf jeder Runde
@@ -172,7 +172,104 @@ Liste aller `audioinput`-Geräte. Dann die bekannten Fehlerquellen beheben:
 
 ---
 
-## Runde 7 · Bibliothek, Ordner & Kits mit 1-Klick-Wechsel auf den K.O. II · Status: begonnen (Branch)
+## Runde 7 · Startseite „K.O. II“: Web-K.O.-II, Bibliothek, Wellenform · Status: offen
+
+**Nutzerwunsch (06.12.):** Der erste Tab, den man sieht, ist der K.O. II. Er bildet ungefähr das offizielle Sample-Tool
+ab – mit einer Darstellung des Geräts und einer Wellenform –, und der Web-K.O.-II ist **bedienbar**. Gleichzeitig muss
+sofort klar werden: Alles, was man aus dem Sample-Tool kennt, ist hier – und es gibt noch viel mehr.
+
+**Referenz (Funktionen des offiziellen Tools, nur als Maßstab, nichts kopieren):** verbindet sich automatisch und listet
+alle Sample-Slots; Dateien in Slots ziehen; Samples per Drag & Drop auf eine Darstellung des Geräts einem Pad zuweisen;
+im unteren Bereich Gruppe/Pad-Belegung, Slot-Nummer, Name, Länge und aktuelles Projekt; Doppelklick = umbenennen;
+löschen über X; Backup/Restore von Projekten.
+
+### Festgelegte Entscheidungen
+
+- **Eigene Zeichnung, kein Nachbau:** Der Web-K.O.-II ist ein eigenes, schematisches SVG im KO-LAB-Designsystem
+  (Gehäuse `#E8E8E3`, Display `#111111`, Orange nur für Aktiv/Hauptaktion). Funktionale Anordnung wie am Gerät
+  (Display, 4 Gruppentasten A–D, 12 Pads 3 × 4), aber keine kopierten Grafiken, kein Logo, kein Schriftzug außer
+  der Gerätebezeichnung `EP-133 K.O. II`.
+- **Projekte bleiben tabu (Regel aus `CLAUDE.md`):** Pad-Zuweisung in Projekten (Projekt schreiben) gibt es in dieser
+  Runde **nicht**. Die Pads des Web-K.O.-II zeigen eine **Slot-Seite** (12 aufeinanderfolgende Slots einer Bank) bzw.
+  das aktive Kit (Runde 8). Projekt-Lesen/-Backup und Pad-Zuweisung = eigene spätere Runde mit Backup-Pflicht.
+- **Startansicht:** `STATE.tab` startet auf `ko2`; der Tab steht ganz links und heißt `K.O. II`. Die übrigen Tabs
+  bleiben unverändert dahinter (PREP & FX · CHOP · PLAY · MIC). Letzter Tab wird nicht gemerkt – Start ist immer K.O. II.
+- **Ohne Gerät sofort spielbar** (Grundsatz aus `CLAUDE.md`): Nicht verbunden → Pads spielen die Samples der
+  KO-LAB-Liste lokal über `LIVE` (beim ersten Start das Starter-Kit, automatisch geladen). Verbunden → Umschalter
+  `PADS: KO-LAB | GERÄT`.
+
+### 7.1 Layout (`index.html`, neues `ui/home.ts`, `ui/home.css`; bestehendes `ui/device.ts` wird integriert, nicht doppelt)
+
+Desktop/Tablet quer (≥ 1024 px), drei Spalten + Fußbereich:
+
+| Links | Mitte | Rechts |
+|---|---|---|
+| **KO-LAB-Bibliothek** (Liste wie im PREP-Tab, Mehrfachauswahl, Drop-Zone für Dateien) | **Web-K.O.-II** (SVG) + Umschalter Pad-Quelle + Seitenwahl `SLOTS 1–12 ◀ ▶` | **Gerät** (Slot-Liste nach Bänken, Filter, Speicherbalken – das heutige `device.ts`) |
+
+Fuß über volle Breite: **Wellenform + Infozeile** des ausgewählten Samples (KO-LAB oder Geräteslot):
+`SLOT 703 · 02_DUSTY_SNARE · 0,42 S · 46,9 KHZ · MONO · 39 KB` + Knöpfe `▶` `UMBENENNEN` `ZURÜCKHOLEN` `LÖSCHEN`.
+Hochformat/Smartphone: gestapelt (Web-K.O.-II → Fuß → Gerät → Bibliothek). Touch-Regeln aus `CLAUDE.md` gelten:
+Container `pan-y`, nur die einzelnen Pads `touch-action: none`.
+
+### 7.2 Web-K.O.-II (`ui/ko2Face.ts`, SVG im Code erzeugt, keine Bilddatei)
+
+- **Display** (oben, schwarz): Zeile 1 Verbindungszustand (`EP-133 · OS 2.5.x · VERBUNDEN` / `NICHT VERBUNDEN`),
+  Zeile 2 zuletzt gespielter Slot + Name, Zeile 3 Mini-Speicherbalken. Tippen auf das Display = `VERBINDEN`, wenn getrennt.
+- **Gruppentasten A–D:** wählen die Slot-Seite. A = Kicks (1–99), B = Snares (100–199), C = Cymbals (200–299),
+  D = frei wählbar (Standard: Wechselbereich 700–799). Innerhalb der Bank blättern `◀ ▶` in 12er-Schritten.
+  Mapping in einer Konstante `FACE_GROUPS`, damit Runde 8 die Gruppe D auf das aktive Kit legen kann.
+- **12 Pads** (Beschriftung wie am Gerät 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER, darunter Slot-Nummer + gekürzter Name;
+  belegte Pads hell, leere Pads gestrichelt):
+  - Pad-Quelle **KO-LAB:** spielt das zugeordnete KO-LAB-Sample über `LIVE.playBuffer` (identisch zum Export,
+    Shared-DSP-Regel), Latenz wie PLAY-Tab.
+  - Pad-Quelle **GERÄT:** `KO2.audition(slot)` → Klang kommt aus dem K.O. II. Während eines laufenden Uploads gesperrt
+    (Anzeige `BESCHÄFTIGT`), nie parallel zu anderen FILE-Zugriffen (`KO2.run`).
+  - Tastatur: `1–9`, `0`, `.`, `Enter` spielen die gleichnamigen Pads (nur im Tab K.O. II, nicht in Eingabefeldern).
+  - **Spiegeln echter Pad-Drücke:** Noten vom K.O. II (die heute ignoriert werden) lassen das passende Web-Pad kurz
+    aufleuchten – **nur Anzeige, kein Auslösen** (kein Doppel-Trigger). Noten-Mapping per Messung am Gerät ermitteln
+    und unter „Messwerte“ eintragen.
+- **Drag & Drop:**
+  - KO-LAB-Sample oder Datei aus dem Explorer auf ein Pad ziehen → Upload in genau diesen Slot (Rückfrage, wenn belegt).
+  - Mehrere Samples auf ein Pad → aufeinanderfolgende Slots ab diesem Pad (belegte überspringen wie `KO2.plan`).
+  - Geräteslot aus der rechten Liste auf die KO-LAB-Bibliothek ziehen → `ZURÜCKHOLEN`.
+  - Touch-Ersatz für Drag & Drop: Sample markieren → Pad antippen → Rückfrage `IN SLOT 703 LADEN?`.
+
+### 7.3 Wellenform (`ui/miniWave.ts`)
+
+- Eigene, schlanke Canvas-Komponente (nicht `wave.ts`, das am Werkstatt-Sample hängt): Peaks vorberechnen
+  (min/max je Pixelspalte), `devicePixelRatio`, Neuzeichnen nur bei Größen- oder Datenwechsel, Abspielposition als Linie.
+- KO-LAB-Sample: Wellenform des **gerenderten** Klangs (mit FX), damit sichtbar ist, was auf das Gerät geht.
+- Geräteslot: Audio liegt erst nach dem Lesen vor → Knopf `WELLENFORM LADEN` (liest per `KO2.readSound`, Fortschritt,
+  Cache pro Slot + Dateigröße, verworfen bei Upload/Löschen in diesem Slot). Kein automatisches Lesen ganzer Bänke.
+- Canvas: `touch-action: pan-y`, Tippen (< 12 px Bewegung) = abspielen/stoppen.
+
+### 7.4 „Kennst du – und noch viel mehr“ (Botschaft in der Startansicht)
+
+Schmale Leiste unter der Kopfzeile, zwei Blöcke, kurz und technisch:
+
+- **WIE IM SAMPLE-TOOL:** `SLOTS LESEN · HOCHLADEN · LÖSCHEN · UMBENENNEN · VORHÖREN · ZURÜCKHOLEN · SPEICHER`
+- **NUR IN KO-LAB:** `FX-RACK · AUTO-TRIM · CHOPPER · PADS & KEYS · 16-STEP-SEQUENCER · MIC & HUM-TO-MELODY ·
+  STARTER-KIT · MEHRFACHAUSWAHL · UPLOAD IN FREIE SLOTS · 32/26,25-KHZ-UPLOAD · KITS (bald)`
+
+Jeder Eintrag im rechten Block ist eine Taste, die direkt in den passenden Tab springt (FX-RACK → PREP & FX usw.).
+Leiste einklappbar (`✕`), Zustand in `localStorage` (`kolab.home.intro`). Keine Herstellernamen, kein Logo.
+
+### Tests
+
+Playwright + Simulator: Start landet im Tab K.O. II · ohne Gerät spielen alle 12 Pads das Starter-Kit · Verbinden →
+Display zeigt OS-Version · Pad-Quelle GERÄT → `__SIM.log` enthält `play`-Einträge mit richtigen Slots ·
+Drag & Drop eines KO-LAB-Samples auf Pad 5 → Upload in den richtigen Slot · Wellenform eines Geräteslots laden ·
+Hochformat 800 × 1280: keine horizontale Scrollleiste, Seite scrollt vertikal auch über dem Web-K.O.-II.
+
+### Abnahme am Gerät
+
+Seite öffnen → K.O. II ist die erste Ansicht · Pads spielen ohne Verbindung · verbinden → Pad-Quelle GERÄT spielt aus
+dem K.O. II · echte Pad-Drücke leuchten im Web-K.O.-II auf · ein Sample per Drag & Drop auf ein Pad hochladen und am
+Gerät hören · Wellenform eines Geräte-Samples laden.
+
+---
+
+## Runde 8 · Bibliothek, Ordner & Kits mit 1-Klick-Wechsel auf den K.O. II · Status: begonnen (Branch)
 
 **Nutzerwunsch (06.12.):** Eigene Ordner wie „Drill“, „Reggae“ – frei benennbar. Klick auf einen Ordner lädt dessen
 Samples als Kit direkt auf den K.O. II, um schnell zwischen Kits zu wechseln. Deckt Backlog P1 (Mehrfachauswahl in der
@@ -188,7 +285,7 @@ Sample-Liste), P2 (eigene Kategorien/Slot-Bereiche) und den Persistenz-Teil von 
 - **Projekte:** Projekte auf dem K.O. II zeigen auf Slot-Nummern. Kit-Wechsel ändert den Klang jedes Projekts, das den
   Bereich nutzt (gewollt: ein Projekt spielt jedes Kit). Einmaliger Hinweis beim ersten Kit-Wechsel.
 
-### 7.1 Persistenz (`state/db.ts`, IndexedDB `kolab`, Version 1)
+### 8.1 Persistenz (`state/db.ts`, IndexedDB `kolab`, Version 1)
 
 - Stores: `samples` (id, name, settings, loop, createdAt, Audio als Float32 pro Kanal + `sampleRate`),
   `kits` (id, name, sampleIds in Reihenfolge, slotStart, slotMax, createdAt),
@@ -198,19 +295,20 @@ Sample-Liste), P2 (eigene Kategorien/Slot-Bereiche) und den Persistenz-Teil von 
 - Speichern entprellt (500 ms) bei jeder Änderung; Laden beim Start vor dem ersten Rendern der Liste.
 - Hash = SHA-256 (`crypto.subtle`) über Quell-Audio + `settingsHash` + Upload-Rate.
 
-### 7.2 Mehrfachauswahl in der Sample-Liste (Backlog P1)
+### 8.2 Mehrfachauswahl in der Sample-Liste (Backlog P1)
 
 - `Selection<T>` aus `ui/device.ts` in ein eigenes Modul auslagern und in der Sample-Liste wiederverwenden:
   Antippen, Shift-Bereich, Strg+A, Entf, Esc. Massen-Aktionen: löschen, in Ordner legen, aus Ordner nehmen, Vorlage anwenden.
 - Touch: Auswahl-Modus per langem Druck (500 ms), danach Antippen = umschalten. Touch-Regeln aus `CLAUDE.md` beachten.
 
-### 7.3 Ordner-UI (PREP-Tab, über der Sample-Liste)
+### 8.3 Ordner-UI (in der Bibliothek der Startansicht aus Runde 7 und im PREP-Tab)
 
 - Leiste mit `ALLE` + Ordnern als `.seg`-Tasten, `+ ORDNER`, Umbenennen (Doppeltipp / ✎), Löschen (Rückfrage).
 - Aktiver Ordner filtert die Liste. Zähler pro Ordner, Gesamtgröße beim Upload-Rate-Rendering.
 - Pro Ordner Knopf **AUF K.O. II** (orange, Hauptaktion) und Anzeige, ob dieses Kit gerade auf dem Gerät liegt.
+- Gruppe D des Web-K.O.-II (`FACE_GROUPS`) zeigt das aktive Kit; Pads spielen es lokal oder vom Gerät.
 
-### 7.4 Kit-Wechsel auf den K.O. II (`midi/kitSync.ts`, nutzt `KO2`)
+### 8.4 Kit-Wechsel auf den K.O. II (`midi/kitSync.ts`, nutzt `KO2`)
 
 1. Plan: Samples des Kits in Reihenfolge → Slots `slotStart …`. Prüfen, dass alles in den Bereich passt.
 2. Vorrendern über `renderSample` (wie Export/Upload) mit Cache in `renders` → Wechsel kostet danach nur Transferzeit.
@@ -243,4 +341,5 @@ dass die Pads das jeweilige Kit spielen; Werks-Samples unverändert.
 | Upload 1 Loop (Größe / Zeit) | – |
 | Durchsatz (KB/s) | – |
 | USB-Audio in Windows sichtbar (Aus/Ein) | – |
+| Noten-Nummern der 12 Pads (für das Spiegeln in Runde 7) | – |
 | Upload-Rate 32 / 26,25 kHz: Tonhöhe + Länge am Gerät korrekt? (Feature seit 2be1d22) | – |
