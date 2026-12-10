@@ -22,6 +22,8 @@ export const LIB = {
   emptyDev: null as unknown as HTMLDivElement,
   emptyLab: null as unknown as HTMLDivElement,
   sig: '',
+  /** ZIEL-Raster (Bank, Start-Slot, belegte überspringen) nur auf Wunsch – Standard: Kategorie der Samples */
+  ltOpen: false,
 
   build(): void {
     try { const v = localStorage.getItem('kolab.home.lib'); if (v === 'lab' || v === 'dev') $('#homeLib').dataset.view = v; } catch { /* ok */ }
@@ -50,6 +52,7 @@ export const LIB = {
     $('#labSearch').addEventListener('input', e => { LIBRARY.query = (e.target as HTMLInputElement).value; bus.dirty = true; });
     $('#labSearch').addEventListener('keydown', e => { if (e.key === 'Escape') { (e.target as HTMLInputElement).value = ''; LIBRARY.query = ''; (e.target as HTMLElement).blur(); bus.dirty = true; } });
     $('#labSort').addEventListener('change', e => { LIBRARY.sort = (e.target as HTMLSelectElement).value as typeof LIBRARY.sort; bus.dirty = true; });
+    $('#ltEdit').addEventListener('click', () => { this.ltOpen = !this.ltOpen; bus.dirty = true; });
     $('#homeDir').addEventListener('click', () => $<HTMLInputElement>('#dirIn').click());
     // Leere Zustände
     this.emptyDev = emptyState({ title: 'K.O. II NICHT VERBUNDEN', text: 'Verbinde deinen K.O. II, um seine Samples zu sehen.', actions: [
@@ -103,9 +106,7 @@ export const LIB = {
   /** Kategorie für Samples setzen (i = Index in PLAN.cats, -2 = UNSORTIERT) */
   setCat(ids: number[], i: number): void {
     const c = i >= 0 ? PLAN.cats[i] : null; if (i >= 0 && !c) return;
-    let n = 0;
-    for (const id of ids) { const s = STATE.samples.find(x => x.id === id); if (s) { s.category = c?.id; n++; } }
-    if (n) { status(`${n} → ${c ? c.name : 'UNSORTIERT'}`, 'ok', 2000); bus.dirty = true; }
+    LABACT.applyCat(ids, c ? c.id : null);
   },
   view(): Src { return $('#homeLib').dataset.view as Src; },
   setView(v: Src): void {
@@ -158,6 +159,8 @@ export const LIB = {
     document.querySelectorAll<HTMLElement>('#selBar .lab-act').forEach(b => { b.hidden = v !== 'lab'; });
     setLabel($('#labRemove'), fo ? 'AUS ORDNER NEHMEN' : 'ENTFERNEN');
     $('#libTarget').hidden = !(v === 'lab' && n > 0 && live);
+    $('#ltMore').hidden = !this.ltOpen;
+    setLabel($('#ltEdit'), this.ltOpen ? 'ZIEL ZUKLAPPEN' : 'ZIEL ÄNDERN');
   },
 
   /** Tastatur in der Ansicht KO-LAB: Strg+A, Entf, F2, Esc (wie in der K.O.-II-Liste). true = verarbeitet */

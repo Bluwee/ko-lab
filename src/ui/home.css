@@ -213,3 +213,4 @@ body.tab-ko2 .main{grid-template-columns:minmax(0,1fr)}
 #koStart.dim{opacity:.4}
 .lt-row #koAutoT{flex:0 0 auto;white-space:nowrap}
 .lib-bar{flex-wrap:wrap}
+.lib-hint{margin:0 0 var(--s1);font-size:var(--fs-xs);color:var(--ink2)} .lib-target .lt-row #koPlan{flex:1 1 200px;margin:0}

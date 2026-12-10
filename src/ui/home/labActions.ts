@@ -57,7 +57,7 @@ export const LABACT = {
       { label: f ? 'AUS ORDNER NEHMEN' : 'ENTFERNEN', hint: 'ENTF', onClick: () => this.remove() },
     ];
     // MEHR ▾ zeigt nur, was in der schmalen Leiste fehlt; Rechtsklick zeigt alles
-    menu(at, more ? items.slice(0, 6).filter(i => !/^(UMBENENNEN|EXPORTIEREN)/.test(i.label)) : items, `${n} MARKIERT`);
+    menu(at, more ? items.slice(0, 6).filter(i => !/^(UMBENENNEN|EXPORTIEREN|KATEGORIE)/.test(i.label)) : items, `${n} MARKIERT`);
   },
 
   toFolder(at: HTMLElement | { x: number; y: number }): void {
@@ -75,8 +75,10 @@ export const LABACT = {
     const name = window.prompt('Name des neuen Ordners:', 'Neuer Ordner');
     if (!name || !name.trim()) return;
     const f = LIBRARY.create(name.trim(), ids);
+    LIBRARY.setCat('');   // sonst blendet ein Reiter einen Teil des neuen Ordners aus
     LIBRARY.setOpen(f.id);
-    status(`ORDNER „${f.name.toUpperCase()}“ · ${f.items.length} SAMPLES`, 'ok', 3500);
+    DEVICEUI.src.clear();
+    status(`ORDNER „${f.name.toUpperCase()}“ ANGELEGT · ${f.items.length} SAMPLES · DOPPELKLICK LÄDT IHN AUF DEN K.O. II`, 'ok', 6000);
   },
 
   rename(): void {
@@ -99,12 +101,27 @@ export const LABACT = {
     const list = this.samples();
     if (!list.length) return;
     const one = list.every(s => s.category === list[0].category) ? list[0].category ?? null : undefined;
-    const set = (id: string | null) => { list.forEach(s => { s.category = id; }); status(`${list.length} × KATEGORIE ${id ? PLAN.byId(id)!.name : 'KEINE'}`, 'ok', 2500); bus.dirty = true; };
+    const set = (id: string | null) => this.applyCat(list.map(s => s.id), id);
     menu(at, [
       ...PLAN.cats.map(c => ({ label: c.name, hint: `${c.from}–${c.to}`, on: one === c.id, onClick: () => set(c.id) })),
       { sep: true, label: '' },
-      { label: 'KEINE', hint: 'AUTO → ' + PLAN.fallback().name, on: one === null, onClick: () => set(null) },
+      { label: 'UNSORTIERT', hint: 'LADEN → ' + PLAN.fallback().name, on: one === null, onClick: () => set(null) },
     ], 'KATEGORIE');
+  },
+
+  /**
+   * Kategorie für Samples setzen (nur KO-LAB, nichts geht an den K.O. II). Danach Markierung leeren und den Reiter
+   * öffnen, in den sie gewandert sind – Menü KATEGORIE ▾ und Ziehen auf einen Reiter enden gleich.
+   */
+  applyCat(ids: number[], id: string | null): void {
+    const c = PLAN.byId(id);
+    let n = 0;
+    for (const sid of ids) { const s = STATE.samples.find(x => x.id === sid); if (s) { s.category = c?.id; n++; } }
+    if (!n) return;
+    DEVICEUI.src.clear();
+    LIBRARY.setCat(c ? c.id : '_none');
+    status(`${n} → ${c ? c.name : 'UNSORTIERT'}`, 'ok', 3000);
+    bus.dirty = true;
   },
 
   edit(): void {

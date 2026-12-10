@@ -333,6 +333,7 @@
           <div class="lib-body">
             <div class="lib-tabs" id="koFilter"></div>
             <div class="lib-main">
+              <p class="txt lib-hint lib-lab"><b>KATEGORIE</b> = wo ein Sample in KO-LAB liegt und wohin es auf dem K.O. II geht · <b>ORDNER</b> = eigene Zusammenstellung zum Laden</p>
               <div class="lib-folders lib-lab" id="libFolders" aria-label="Ordner"></div>
               <div class="fold-head lib-lab" id="foldHead" hidden></div>
               <div class="lib-bar"><span id="libInfo"></span><input class="lib-lab lib-q" id="labSearch" type="search" placeholder="Suchen … ( / )" aria-label="Samples suchen"><select class="lib-lab lib-sort" id="labSort" aria-label="Sortierung"><option value="list">LISTE</option><option value="name">NAME</option><option value="new">NEUESTE</option><option value="len">LÄNGE</option></select><button class="key ghost" id="koNames" title="Namen aus den Metadaten der Slots lesen">NAMEN LADEN</button><button class="key ghost" id="koAll">ALLE MARKIEREN</button></div>
@@ -342,10 +343,12 @@
             </div>
           </div>
           <div class="lib-target" id="libTarget">
+            <div class="lt-row"><span class="lt-l">BEIM LADEN AUF K.O. II</span><p class="txt" id="koPlan"></p><button class="key ghost sm" id="ltEdit">ZIEL ÄNDERN</button></div>
+            <div id="ltMore" hidden>
             <div class="lt-row"><span class="lt-l">ZIEL</span><button class="tg on" id="koAutoT" title="Jedes Sample in freie Slots seiner Kategorie"><span class="led"></span>NACH KATEGORIE</button><div class="pseg ko-banks" id="koTargetBank"></div></div>
             <div class="lt-row"><label class="ko-start">AB SLOT <input type="number" id="koStart" min="1" max="999" value="700" inputmode="numeric"></label>
               <button class="tg on" id="koSkip"><span class="led"></span>BELEGTE ÜBERSPRINGEN</button></div>
-            <p class="txt" id="koPlan"></p>
+            </div>
           </div>
           <div class="selbar" id="selBar" hidden>
             <span class="sel-n" id="selN"></span>
@@ -355,7 +358,7 @@
             <button class="key sm" id="koDelete">LÖSCHEN</button>
             <button class="key sm lab-act o2" id="labFolder" title="In einen Ordner legen oder neuen Ordner anlegen">IN ORDNER ▾</button>
             <button class="key sm lab-act" id="labRename" title="Umbenennen (F2) · mehrere: Muster Präfix_##"><span class="lbl">UMBENENNEN</span></button>
-            <button class="key sm lab-act o1" id="labCat" title="Kategorie aus dem Slot-Plan setzen">KATEGORIE ▾</button>
+            <button class="key sm lab-act" id="labCat" title="Kategorie aus dem Slot-Plan setzen">KATEGORIE ▾</button>
             <button class="key sm lab-act o1" id="labEdit" title="Erstes markiertes Sample in BEARBEITEN öffnen">BEARBEITEN</button>
             <button class="key sm lab-act o1" id="labDup">DUPLIZIEREN</button>
             <button class="key sm lab-act" id="labExport" title="1 Sample als WAV, mehrere als ZIP">EXPORTIEREN</button>

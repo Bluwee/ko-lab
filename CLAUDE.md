@@ -173,7 +173,7 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
   `LIBRARY.visibleSamples()` filtert nach Ordner, Reiter, Suche (`#labSearch`, `/`) und sortiert (`#labSort`, nur ohne Ordner).
 - **Import** (`importFiles`/`importDrop`): geöffneter Reiter → Ordnername (Verzeichnis-Drop rekursiv, `+ PC-ORDNER` = `#dirIn`)
   → Dateiname (ganze Wörter, `state/categorize.ts`) → > 2,5 s = LOOP → UNSORTIERT. Gleichstand = UNSORTIERT. Altbestand einmalig (`kolab.cat.v1`).
-- **Umsortieren:** Samples auf einen Reiter ziehen, `KATEGORIE ▾`, `Alt+1 … Alt+0`.
+- **Umsortieren:** Samples auf einen Reiter ziehen, `KATEGORIE ▾`, `Alt+1 … Alt+0` → `LABACT.applyCat` (nur KO-LAB, Markierung leeren, Ziel-Reiter öffnen). ZIEL-Raster eingeklappt (`ZIEL ÄNDERN`).
 - **Laden:** ZIEL `NACH KATEGORIE` (`DEVICEUI.auto`, Standard) → `KO2.planByCat` (freie Slots je Kategorie, ohne → USER 1);
   Kategorie voll → Rückfrage „IN USER 1 LADEN“. Bank-Taste oder AB SLOT schaltet auf fortlaufend um. Punkt in der Zeile = liegt auf dem K.O. II.
 
