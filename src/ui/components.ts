@@ -82,9 +82,66 @@ export function sheet(o: { id: string; title: string; body: HTMLElement; trigger
   sheets.push(s);
   return s;
 }
-/** Esc schließt das offene Sheet (true = war offen) */
+/** Esc schließt das offene Sheet bzw. Menü (true = war offen) */
 export function closeSheets(): boolean {
+  if (closeMenu()) return true;
   const open = sheets.filter(s => s.isOpen());
   open.forEach(s => s.close());
   return open.length > 0;
+}
+
+/* ---------- Menü (▾-Tasten, Rechtsklick/langes Drücken) – Runde 10 ---------- */
+export interface MenuItem { label: string; onClick?: () => void; disabled?: boolean; on?: boolean; sep?: boolean; hint?: string }
+let openMenu: { el: HTMLDivElement; off: () => void } | null = null;
+export function closeMenu(): boolean {
+  if (!openMenu) return false;
+  openMenu.off(); openMenu.el.remove(); openMenu = null;
+  return true;
+}
+/** Kleines Aufklappmenü an einer Taste oder an einer Bildschirmposition */
+export function menu(at: HTMLElement | { x: number; y: number }, items: MenuItem[], title = ''): void {
+  closeMenu();
+  const m = el('div', 'menu'); m.setAttribute('role', 'menu');
+  if (title) m.appendChild(el('div', 'menu-t', title));
+  for (const it of items) {
+    if (it.sep) { m.appendChild(el('div', 'menu-sep')); continue; }
+    const b = el('button', 'menu-i' + (it.on ? ' on' : ''), it.label); b.setAttribute('role', 'menuitem');
+    if (it.hint) b.appendChild(el('small', '', it.hint));
+    b.disabled = !!it.disabled;
+    b.addEventListener('click', () => { closeMenu(); it.onClick?.(); });
+    m.appendChild(b);
+  }
+  document.body.appendChild(m);
+  const r = at instanceof HTMLElement ? at.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
+  const mw = m.offsetWidth, mh = m.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  let x = r.left, y = r.bottom + 4;
+  if (x + mw > vw - 8) x = Math.max(8, (at instanceof HTMLElement ? r.right : vw) - mw);
+  if (y + mh > vh - 8) y = Math.max(8, r.top - mh - 4);
+  m.style.left = Math.round(x + scrollX) + 'px'; m.style.top = Math.round(y + scrollY) + 'px';
+  const outside = (e: Event) => { if (!m.contains(e.target as Node) && e.target !== at) closeMenu(); };
+  setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
+  openMenu = { el: m, off: () => document.removeEventListener('pointerdown', outside, true) };
+  (m.querySelector('button:not(:disabled)') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+}
+
+/* ---------- Dialog (Rückfragen mit mehr als Ja/Nein) – natives <dialog>, Esc = Abbrechen, Enter = Hauptaktion ---------- */
+export function modal(o: { title: string; body: HTMLElement; ok: string; cancel?: string; okKind?: BtnKind }): Promise<boolean> {
+  return new Promise(res => {
+    const d = el('dialog', 'modal');
+    d.appendChild(el('h3', '', o.title));
+    const body = el('div', 'modal-b'); body.appendChild(o.body); d.appendChild(body);
+    const acts = el('div', 'acts');
+    const no = button(o.cancel || 'ABBRECHEN', 'ghost'), yes = button(o.ok, o.okKind || 'primary');
+    acts.append(no, yes); d.appendChild(acts);
+    // Direkt über die Tasten auflösen – der close-Event kommt in Hintergrund-Tabs teils verspätet
+    let done = false;
+    const finish = (v: boolean) => { if (done) return; done = true; if (d.open) d.close(); d.remove(); res(v); };
+    no.addEventListener('click', () => finish(false));
+    yes.addEventListener('click', () => finish(true));
+    d.addEventListener('cancel', e => { e.preventDefault(); finish(false); });   // Esc
+    d.addEventListener('close', () => finish(false));
+    document.body.appendChild(d);
+    d.showModal();
+    yes.focus();
+  });
 }

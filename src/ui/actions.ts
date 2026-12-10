@@ -93,6 +93,7 @@ export async function importFiles(fileList: FileList | File[]): Promise<void> {
       const ab = await f.arrayBuffer();
       const buf = await ctx.decodeAudioData(ab);
       const smp = addSample(f.name.replace(/\.[^.]+$/, ''), buf, from);
+      smp.source = { kind: 'file', blob: f };   // Original bleibt für die Persistenz erhalten
       if (!first) first = smp;
       bus.dirty = true;
     } catch (e) { console.warn(e); fails.push(f.name); }
@@ -116,7 +117,7 @@ export async function loadStarterKit(): Promise<void> {
     if (from.settings.workshop.channel === 'stereo') from.settings.workshop.channel = 'mono';
     const at = STATE.samples.length;
     let first: Sample | null = null;
-    for (const k of kit) { const smp = addSample(k.name, k.buffer, from); if (!first) first = smp; }
+    for (const k of kit) { const smp = addSample(k.name, k.buffer, from); smp.source = { kind: 'kit', key: k.name }; if (!first) first = smp; }
     if (first && !current()) selectSample(first.id); else UI.syncControls();
     status(at === 0
       ? 'STARTER KIT GELADEN · 6 SAMPLES · PLAY → SEQ FÜR DEN ERSTEN BEAT'
@@ -141,13 +142,13 @@ export async function exportCurrent(): Promise<void> {
   finally { setBusy(false); }
 }
 
-export async function exportBatch(): Promise<void> {
-  if (!STATE.samples.length || STATE.busy) return;
+export async function exportBatch(list: Sample[] = STATE.samples): Promise<void> {
+  if (!list.length || STATE.busy) return;
   setBusy(true);
-  const files: { name: string; blob: Blob }[] = [], used = new Set<string>(), n = STATE.samples.length;
+  const files: { name: string; blob: Blob }[] = [], used = new Set<string>(), n = list.length;
   try {
     for (let i = 0; i < n; i++) {
-      const smp = STATE.samples[i];
+      const smp = list[i];
       status(`RENDER ${i + 1}/${n} · ${smp.name}`, 'busy', 0);
       const r = await getRender(smp);
       files.push({ name: exportName(smp, used), blob: encodeWav(r.channels, r.sampleRate) });
@@ -161,6 +162,21 @@ export async function exportBatch(): Promise<void> {
     downloadBlob(z, `KO-LAB_${n}-SAMPLES_${stamp}.zip`);
     status(`BATCH OK · ${n} WAVS · ${fmtBytes(z.size)}`, 'ok', 6000);
   } catch (e) { console.error(e); status('BATCH-FEHLER: ' + ((e as Error).message || e), 'err', 8000); }
+  finally { setBusy(false); }
+}
+
+/** EXPORTIEREN (Runde 10.1): 1 Sample → WAV, mehrere → ZIP */
+export async function exportSamples(list: Sample[]): Promise<void> {
+  if (list.length > 1) return exportBatch(list);
+  const smp = list[0];
+  if (!smp || STATE.busy) return;
+  setBusy(true); status('RENDER …', 'busy', 0);
+  try {
+    const r = await getRender(smp);
+    const blob = encodeWav(r.channels, r.sampleRate);
+    downloadBlob(blob, exportName(smp));
+    status(`EXPORT OK · ${exportName(smp)} · ${fmtBytes(blob.size)}`, 'ok', 5000);
+  } catch (e) { console.error(e); status('EXPORT-FEHLER: ' + ((e as Error).message || e), 'err', 8000); }
   finally { setBusy(false); }
 }
 

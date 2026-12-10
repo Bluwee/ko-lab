@@ -3,12 +3,16 @@
    Web-K.O.-II links (face.ts, soundEdit.ts, voices.ts), SAMPLES rechts (library.ts), Onboarding (onboarding.ts).
    Die Listen gehören device.ts (nicht doppelt). Projekte auf dem Gerät werden nie angefasst.
    ===================================================================== */
-import { KO2, KO2_BANKS } from '../../midi/ko2Device';
+import { KO2 } from '../../midi/ko2Device';
+import { PLAN } from '../../state/slotPlan';
 import { bus } from '../../state/bus';
 import { STATE, type Sample } from '../../state/store';
 import { loadStarterKit } from '../actions';
 import { DEVICEUI } from '../device';
 import { FACE } from './face';
+import { FOLDERS } from './folders';
+import { LABACT } from './labActions';
+import { LABLIST } from './labList';
 import { LIB } from './library';
 import { H, type Sel, type Src } from './model';
 import { EDIT } from './soundEdit';
@@ -20,11 +24,14 @@ export const HOME = {
     try {
       H.group = Math.max(0, Math.min(3, Number(localStorage.getItem('kolab.home.group') ?? 3)));
       const d = localStorage.getItem('kolab.home.bankD');
-      if (d != null && KO2_BANKS[+d]) H.setBankD(+d, false);
+      if (d != null && PLAN.cats[+d]) H.setBankD(+d, false);
     } catch { /* ok */ }
     FACE.build();
     EDIT.build();
     LIB.build();
+    LABLIST.build();
+    LABACT.build();
+    FOLDERS.build();
     TOUR.build();
     window.addEventListener('resize', () => { bus.dirty = true; });   // Hauptaktion wandert je nach Layout
   },
@@ -32,17 +39,19 @@ export const HOME = {
   refresh(): void {
     if (!H.live() && H.src === 'dev' && KO2.state !== 'connecting') H.src = 'lab';
     if (H.live() && !H.srcPicked && H.src === 'lab') H.src = 'dev';
+    H.syncGroups();
     H.labPage = Math.min(H.labPage, H.pages() - 1);
     if (H.sel?.kind === 'lab' && !STATE.samples.some(s => s.id === (H.sel as { id: number }).id)) H.sel = null;
     VOICES.prune();
-    if (!H.sel && STATE.samples.length && H.src === 'lab') H.sel = { kind: 'lab', id: STATE.samples[0].id };
+    if (!H.sel && H.labSamples().length && H.src === 'lab') H.sel = { kind: 'lab', id: H.labSamples()[0].id };
     FACE.render();
     LIB.render();
+    FOLDERS.render();
+    LABLIST.render();
     TOUR.place();
   },
 
   frame(): void { FACE.frame(); },
-  key(e: KeyboardEvent): boolean { return FACE.key(e); },
   keyUp(e: KeyboardEvent): void { FACE.keyUp(e); },
   setLibView(v: Src): void { LIB.setView(v); },
   startTour(): void { TOUR.start(); },
@@ -56,6 +65,7 @@ export const HOME = {
   editSmp(): Sample | null { return EDIT.smp(); },
   marked(): number { return DEVICEUI.src.set.size; },
 
-  /** Startseite ohne Gerät sofort spielbar: leere Liste → Starter-Kit */
+  /** Allererster Start: Starter-Kit, damit die Startseite ohne Gerät sofort spielbar ist (danach nie automatisch) */
   autoKit(): void { if (!STATE.samples.length) void loadStarterKit(); },
+  key(e: KeyboardEvent): boolean { return FACE.key(e) || LIB.key(e); },
 };

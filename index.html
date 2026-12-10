@@ -312,7 +312,7 @@
 
     <!-- ===== K.O. II · GERÄT (USB-C SysEx) ===== -->
     <section class="view" id="viewKo2">
-      <div class="ko-prog" id="koProg"><div class="ko-prog-bar"><i id="koProgI"></i></div><span id="koProgT"></span></div>
+      <div class="ko-prog" id="koProg"><div class="ko-prog-bar"><i id="koProgI"></i></div><span id="koProgT"></span><button class="key sm" id="koAbort" hidden title="Nach dem aktuellen Sample abbrechen">ABBRECHEN</button></div>
       <div class="home" id="home">
         <!-- LINKS: Web-K.O.-II -->
         <div class="home-face">
@@ -333,6 +333,8 @@
           <div class="lib-body">
             <div class="lib-tabs" id="koFilter"></div>
             <div class="lib-main">
+              <div class="lib-folders lib-lab" id="libFolders" aria-label="Ordner"></div>
+              <div class="fold-head lib-lab" id="foldHead" hidden></div>
               <div class="lib-bar"><span id="libInfo"></span><button class="key ghost" id="koNames" title="Namen aus den Metadaten der Slots lesen">NAMEN LADEN</button><button class="key ghost" id="koAll">ALLE MARKIEREN</button></div>
               <div class="ko-list lib-dev" id="koSlots"></div>
               <div class="ko-list lib-lab" id="koSrc"></div>
@@ -351,8 +353,17 @@
             <button class="key sm" id="koPull" title="Vom K.O. II in die KO-LAB-Liste holen">ZURÜCKHOLEN</button>
             <button class="key sm" id="koRename">UMBENENNEN</button>
             <button class="key sm" id="koDelete">LÖSCHEN</button>
+            <button class="key sm lab-act o2" id="labFolder" title="In einen Ordner legen oder neuen Ordner anlegen">IN ORDNER ▾</button>
+            <button class="key sm lab-act o2" id="labRename" title="Umbenennen (F2) · mehrere: Muster Präfix_##"><span class="lbl">UMBENENNEN</span></button>
+            <button class="key sm lab-act o1" id="labCat" title="Kategorie aus dem Slot-Plan setzen">KATEGORIE ▾</button>
+            <button class="key sm lab-act o1" id="labEdit" title="Erstes markiertes Sample in BEARBEITEN öffnen">BEARBEITEN</button>
+            <button class="key sm lab-act o1" id="labDup">DUPLIZIEREN</button>
+            <button class="key sm lab-act o1" id="labExport" title="1 Sample als WAV, mehrere als ZIP">EXPORTIEREN</button>
+            <button class="key sm lab-act" id="labRemove" title="Aus KO-LAB entfernen (Entf) – auf dem K.O. II ändert sich nichts"><span class="lbl">ENTFERNEN</span></button>
+            <button class="key sm lab-act" id="labMore" title="Weitere Aktionen">MEHR ▾</button>
             <button class="key ghost" id="selClear">AUFHEBEN</button>
           </div>
+          <div class="undo" id="undoBar" hidden><span id="undoTxt"></span><button class="key sm" id="undoBtn">RÜCKGÄNGIG</button></div>
         </div>
       </div>
     </section>
@@ -381,6 +392,11 @@
     </details>
   </section>
   <section>
+    <h4>SLOT-PLAN</h4>
+    <p class="txt">Eigene Kategorien auf den Slots 1–999, z. B. KICK 1–45 und VOX 46–99. Am K.O. II ändert sich dadurch nichts – KO-LAB sortiert, filtert und verteilt danach.</p>
+    <div id="planEd"></div>
+  </section>
+  <section>
     <h4>AUDIO</h4>
     <div class="f-lbl">TON-AUSGABE</div>
     <select class="sel" id="outSel" aria-label="Ausgabegerät" title="Ausgabegerät für Vorschau, Pads, Keys, SEQ"></select>
@@ -391,9 +407,9 @@
   </section>
   <section>
     <h4>APP</h4>
-    <div class="kv"><span>VERSION</span><span id="sysVersion"></span><span>OFFLINE</span><span id="sysOffline"></span></div>
+    <div class="kv"><span>VERSION</span><span id="sysVersion"></span><span>OFFLINE</span><span id="sysOffline"></span><span>BIBLIOTHEK</span><span id="sysStore">—</span></div>
     <div class="row2"><button class="key sm" id="sysReset">DATEN ZURÜCKSETZEN</button></div>
-    <p class="txt">Setzt gespeicherte Einstellungen zurück (Pattern, Ansicht, Geräteauswahl). Samples auf dem K.O. II bleiben unberührt.</p>
+    <p class="txt">Setzt gespeicherte Einstellungen zurück (Pattern, Ansicht, Geräteauswahl). Samples, Ordner und Slot-Plan in KO-LAB bleiben erhalten, auf dem K.O. II ändert sich nichts.</p>
   </section>
 </div>
 
@@ -415,9 +431,11 @@
       <span>1–9 · 0 · . · ENTER</span><span>Pads spielen (Startseite)</span>
       <span>STRG + A</span><span>Alle markieren</span>
       <span>SHIFT + KLICK</span><span>Bereich markieren</span>
-      <span>ENTF</span><span>Markierte Slots löschen</span>
+      <span>ENTF</span><span>K.O. II: markierte Slots löschen · KO-LAB: entfernen</span>
+      <span>F2</span><span>KO-LAB: umbenennen</span>
       <span>ESC</span><span>Auswahl aufheben · Panel schließen</span>
-      <span>DOPPELKLICK</span><span>Slot umbenennen</span>
+      <span>DOPPELKLICK</span><span>Slot bzw. Sample umbenennen · Ordner auf den K.O. II laden</span>
+      <span>RECHTSKLICK</span><span>Aktionen (Tablet: lange drücken)</span>
       <span>LEERTASTE</span><span>Play / Stop (Bearbeiten, SEQ)</span>
     </div>
   </section>
@@ -425,6 +443,8 @@
     <h4>GUT ZU WISSEN</h4>
     <p class="txt">Schließ das offizielle Sample-Tool, bevor du verbindest – nur ein Programm darf gleichzeitig auf den Speicher zugreifen.</p>
     <p class="txt">Samples ziehst du auf ein Pad, um sie genau in diesen Slot zu laden. Auf dem Tablet: in der Liste markieren, dann Pad antippen.</p>
+    <p class="txt">Ordner sind wie Kits: Samples hineinlegen, Ziel-Slots festlegen, Doppelklick lädt den ganzen Ordner auf den K.O. II. Fremde Samples, die dabei überschrieben würden, sichert KO-LAB vorher.</p>
+    <p class="txt">Samples, Ordner und Slot-Plan bleiben im Browser gespeichert – auch nach dem Schließen.</p>
     <p class="txt">Inoffizielles Community-Tool. Projekte auf dem K.O. II werden nie verändert.</p>
   </section>
 </div>

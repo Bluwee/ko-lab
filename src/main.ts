@@ -23,6 +23,9 @@ import { WAVE } from './ui/wave';
 import { fmtSec } from './ui/dom';
 import { registerServiceWorker } from './pwa';
 import { MIDI } from './midi/manager';
+import { PERSIST } from './state/persist';
+import { PLANUI } from './ui/slotPlanUI';
+import { selectSample } from './ui/actions';
 
 // Dev-Hook: EP-133-Simulator (fake requestMIDIAccess) nur mit `npm run dev` und `?ko2sim`.
 // import.meta.env.DEV ist im Production-Build `false` → der Import fällt komplett heraus.
@@ -31,7 +34,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('ko2sim')) {
 }
 
 function frame(): void {
-  if (bus.dirty) UI.refresh();
+  if (bus.dirty) { PERSIST.schedule(); UI.refresh(); }
   if (STATE.tab === 'chop' && CHOP.playing) bus.waveDirty = true;
   if (ENGINE.playing) {
     bus.waveDirty = true;
@@ -54,6 +57,7 @@ SEQUI.build();
 MICUI.build();
 DEVICEUI.build();
 HOME.build();
+PLANUI.build();
 bindEvents();
 bindMidi();
 WAVE.init();
@@ -62,4 +66,9 @@ UI.syncControls();
 UI.onTransport();
 requestAnimationFrame(frame);
 registerServiceWorker();
-HOME.autoKit();   // ohne Gerät sofort spielbar: Pads der Startseite spielen das Starter-Kit
+// Bibliothek (Samples, Ordner, Slot-Plan) aus IndexedDB, dann nur beim allerersten Start das Starter-Kit
+void PERSIST.load().then(r => {
+  if (STATE.selectedId == null && STATE.samples.length) selectSample(STATE.samples[0].id);
+  PLANUI.reset();
+  if (r.first || PERSIST.failed) HOME.autoKit();   // ohne Gerät sofort spielbar: Pads der Startseite spielen das Starter-Kit
+});

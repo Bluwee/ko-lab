@@ -20,6 +20,7 @@ import { SEQUI } from './seq';
 import { DEVICEUI } from './device';
 import { SHELL } from './shell';
 import { clamp } from '../audio/util';
+import { PERSIST } from '../state/persist';
 
 function midiLabel(): void {
   const l = MIDI.label();
@@ -113,7 +114,7 @@ export function bindEvents(): void {
     const tgt = e.target as Element;
     if (tgt.closest && tgt.closest('input,textarea,select')) return;
     if (e.key === 'Escape' && SHELL.escape()) return;
-    if (tgt.closest && tgt.closest('.sheet')) return;   // Tastatur im Panel nicht an Pads/Listen weitergeben
+    if (tgt.closest && tgt.closest('.sheet, dialog, .menu')) return;   // Tastatur in Panel/Dialog/Menü nicht an Pads/Listen weitergeben
     if (STATE.tab === 'ko2' && (HOME.key(e) || DEVICEUI.key(e))) return;   // Pads 1–9/0/./Enter · Strg+A / Entf / Esc
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const onKnob = !!(tgt.closest && tgt.closest('.knob'));
@@ -153,5 +154,6 @@ export function bindEvents(): void {
   window.addEventListener('keyup', e => { if (STATE.tab === 'ko2') HOME.keyUp(e); });
   window.addEventListener('keyup', e => { if (STATE.tab === 'play' && PLAY.st.mode === 'keys' && KEY_CODES[e.code] != null) PLAY.noteOff('k' + e.code); });
   window.addEventListener('blur', () => { PLAY.allOff(); releaseActiveKnob(); });
-  window.addEventListener('beforeunload', e => { if (STATE.samples.length) { e.preventDefault(); e.returnValue = ''; } });
+  // Samples sind seit Runde 10 im Browser gespeichert → nur warnen, solange etwas noch nicht gesichert ist
+  window.addEventListener('beforeunload', e => { if (PERSIST.unsaved()) { void PERSIST.save(); e.preventDefault(); e.returnValue = ''; } });
 }

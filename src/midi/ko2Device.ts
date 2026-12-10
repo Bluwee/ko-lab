@@ -2,11 +2,14 @@
    K.O. II GERÄTE-DIENST – Verbindung, Slot-Liste, Speicher, Upload/Löschen/Vorhören/Zurückholen
    Nutzt den FILE-Client aus ko2Sysex.ts. Nur Sample-Bibliothek (/sounds), keine Projekte.
    ===================================================================== */
-import { renderSample } from '../audio/render';
+import { hashOf } from '../audio/render';
 import { bus, status } from '../state/bus';
 import { INIT_SETTINGS, clone } from '../state/settings';
+import { FACTORY_PLAN, PLAN } from '../state/slotPlan';
 import { addSample, holder, type Sample } from '../state/store';
-import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, toPcm16, type Ko2FrameLog, type Ko2Rate, type Ko2SampleMeta, type Ko2Slot } from './ko2Sysex';
+import { DEVMAP } from './deviceMap';
+import { THROUGHPUT, renderForKo2, slotHash } from './ko2Render';
+import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, type Ko2FrameLog, type Ko2Rate, type Ko2SampleMeta, type Ko2Slot } from './ko2Sysex';
 
 /** 16-Bit-PCM (Little-Endian, interleaved) vom Gerät → AudioBuffer (kontextunabhängig) */
 export function pcmToBuffer(pcm: Uint8Array, ch: number, rate: number): AudioBuffer | null {
@@ -24,20 +27,10 @@ export function pcmToBuffer(pcm: Uint8Array, ch: number, rate: number): AudioBuf
 /** Gelesener Geräteslot (Wellenform-Cache, gültig solange die Dateigröße gleich bleibt) */
 export interface Ko2Wave { bytes: number; buf: AudioBuffer; meta: Ko2SampleMeta }
 
-/** Werkseitige Bänke laut Gerät/Sample-Tool (Hunderter-Blöcke) */
-export const KO2_BANKS = [
-  { from: 1, to: 99, label: 'KICK' },
-  { from: 100, to: 199, label: 'SNARE' },
-  { from: 200, to: 299, label: 'CYMB' },
-  { from: 300, to: 399, label: 'PERC' },
-  { from: 400, to: 499, label: 'BASS' },
-  { from: 500, to: 599, label: 'MELOD' },
-  { from: 600, to: 699, label: 'LOOP' },
-  { from: 700, to: 799, label: 'USER 1' },
-  { from: 800, to: 899, label: 'USER 2' },
-  { from: 900, to: 999, label: 'SFX' },
-] as const;
-export const bankOf = (slot: number) => KO2_BANKS.find(b => slot >= b.from && slot <= b.to)!;
+/** Werkseitige Bänke laut Gerät/Sample-Tool (Hunderter-Blöcke) – der wirksame Plan ist PLAN (state/slotPlan.ts) */
+export const KO2_BANKS = FACTORY_PLAN.map(c => ({ from: c.from, to: c.to, label: c.name }));
+/** Kategorie (eigener Slot-Plan) eines Slots */
+export const bankOf = (slot: number) => ({ label: PLAN.labelOf(slot) });
 
 /**
  * Verbindungszustände (Rundenplan 5.3) – jede Ursache hat ihre eigene Meldung:
@@ -242,6 +235,7 @@ export const KO2 = {
       const list = await c.listSounds();   // enthält FILE INIT
       if (ep !== this.epoch) return this.state;
       this.applyList(list);
+      await DEVMAP.ensure();
       this.wedgedLock = false;
       this.setState('ready');
       try { localStorage.setItem('kolab.ko2auto', '1'); } catch { /* ok */ }
@@ -344,32 +338,40 @@ export const KO2 = {
     return out;
   },
 
-  /** Rendert jedes Sample exakt wie der WAV-Export (renderSample), nur mit der gewählten Upload-Rate, und überträgt es */
-  async upload(plan: UploadPlanItem[]): Promise<number> {
+  /**
+   * Rendert jedes Sample exakt wie der WAV-Export (renderSample, Render-Cache), nur mit der gewählten Upload-Rate,
+   * überträgt es und trägt den Slot in die Geräte-Karte ein (folderId = Ordner, aus dem geladen wurde).
+   */
+  async upload(plan: UploadPlanItem[], folderId: string | null = null): Promise<number> {
     let done = 0;
-    const rate = this.uploadRate;
+    await DEVMAP.ensure();
     await this.run('ÜBERTRAGUNG', async c => {
       for (let i = 0; i < plan.length; i++) {
-        const { smp, slot } = plan[i];
-        this.progress = { label: `RENDER ${i + 1}/${plan.length} · ${smp.name}`, frac: i / plan.length }; bus.dirty = true;
-        const target: Sample = smp.settings.workshop.rate === rate ? smp
-          : { ...smp, settings: { ...smp.settings, workshop: { ...smp.settings.workshop, rate } }, analysis: null };
-        const r = await renderSample(target);
-        const pcm = toPcm16(r.channels);
-        await c.uploadSound(slot, pcm, {
-          name: smp.name, channels: r.ch === 2 ? 2 : 1, samplerate: r.sampleRate, // echte Rate des Renders
-          onProgress: f => { this.progress = { label: `SLOT ${slot} · ${smp.name}`, frac: (i + f) / plan.length }; bus.dirty = true; },
-        });
-        this.names.set(slot, ko2Name(smp.name));
-        this.waves.delete(slot);
-        const entry = { slot, flags: 0, bytes: pcm.length, name: ko2Name(smp.name) };
-        this.slots = [...this.slots.filter(s => s.slot !== slot), entry].sort((a, b) => a.slot - b.slot);
+        await this.uploadOne(c, plan[i].smp, plan[i].slot, folderId, i, plan.length);
         done++;
       }
       this.applyList(await c.listSounds());
     });
     if (done) status(`${done} SAMPLE${done > 1 ? 'S' : ''} AUF DEN K.O. II ÜBERTRAGEN`, 'ok', 6000);
     return done;
+  },
+
+  /** Ein Sample in einen Slot (innerhalb von run): Render-Cache → PUT → Geräte-Karte → Durchsatz messen */
+  async uploadOne(c: Ko2Client, smp: Sample, slot: number, folderId: string | null, i: number, n: number): Promise<void> {
+    this.progress = { label: `RENDER ${i + 1}/${n} · ${smp.name}`, frac: i / n }; bus.dirty = true;
+    const r = await renderForKo2(smp, this.uploadRate);
+    const t0 = performance.now();
+    await c.uploadSound(slot, r.pcm, {
+      name: smp.name, channels: r.ch, samplerate: r.rate, // echte Rate des Renders
+      onProgress: f => { this.progress = { label: `SLOT ${slot} · ${smp.name}`, frac: (i + f) / n }; bus.dirty = true; },
+    });
+    THROUGHPUT.measure(r.pcm.length, performance.now() - t0);
+    this.names.set(slot, ko2Name(smp.name));
+    this.waves.delete(slot);
+    const entry = { slot, flags: 0, bytes: r.pcm.length, name: ko2Name(smp.name) };
+    this.slots = [...this.slots.filter(s => s.slot !== slot), entry].sort((a, b) => a.slot - b.slot);
+    DEVMAP.set(slot, { sampleId: smp.id, hash: slotHash(r.key, smp), folderId, writtenAt: Date.now(), bytes: r.pcm.length, sh: hashOf(smp) });
+    DEVMAP.save();
   },
 
   async remove(slots: number[]): Promise<number> {
@@ -380,7 +382,8 @@ export const KO2 = {
         await c.deleteSound(slots[i]);
         done++;
       }
-      for (const s of slots) { this.names.delete(s); this.waves.delete(s); }
+      for (const s of slots) { this.names.delete(s); this.waves.delete(s); DEVMAP.drop(s); }
+      DEVMAP.save();
       this.applyList(await c.listSounds());   // Liste ist maßgeblich
     });
     if (done) status(`${done} SLOT${done > 1 ? 'S' : ''} AUF DEM K.O. II GELÖSCHT`, 'ok', 5000);
@@ -442,28 +445,34 @@ export const KO2 = {
   async pull(slots: number[]): Promise<number> {
     let done = 0;
     await this.run('ZURÜCKHOLEN', async c => {
-      for (let i = 0; i < slots.length; i++) {
-        const slot = slots[i];
-        this.progress = { label: `HOLE SLOT ${slot}`, frac: i / slots.length }; bus.dirty = true;
-        const meta = await c.getSampleMeta(slot);
-        const pcm = await c.readSound(slot, f => { this.progress = { label: `HOLE SLOT ${slot}`, frac: (i + f) / slots.length }; bus.dirty = true; });
-        const ch = meta.channels === 2 ? 2 : 1, rate = Number(meta.samplerate) || KO2_NATIVE_RATE;
-        const buf = pcmToBuffer(pcm, ch, rate);
-        if (!buf) continue;
-        const sl = this.occupied(slot);
-        if (sl) this.waves.set(slot, { bytes: sl.bytes, buf, meta });
-        const set = clone(INIT_SETTINGS), hw = holder().settings.workshop;
-        set.workshop.rate = hw.rate;
-        set.workshop.channel = ch === 1 ? 'mono' : 'stereo';
-        const name = (typeof meta.name === 'string' && meta.name) || `KO2_${String(slot).padStart(3, '0')}`;
-        addSample(name, buf, { settings: set, preset: null, presetDirty: false });
-        done++;
-      }
+      for (let i = 0; i < slots.length; i++) if (await this.fetchSlot(c, slots[i], i, slots.length)) done++;
     });
     if (done) { status(`${done} SAMPLE${done > 1 ? 'S' : ''} VOM K.O. II IN DIE LISTE GEHOLT`, 'ok', 5000); bus.dirty = true; }
     return done;
   },
+
+  /** Einen Slot lesen (Metadaten + PCM, nie über die Dateigröße hinaus) und als neues KO-LAB-Sample anlegen (innerhalb von run) */
+  async fetchSlot(c: Ko2Client, slot: number, i: number, n: number): Promise<Sample | null> {
+    this.progress = { label: `HOLE SLOT ${slot}`, frac: i / n }; bus.dirty = true;
+    const meta = await c.getSampleMeta(slot);
+    const pcm = await c.readSound(slot, f => { this.progress = { label: `HOLE SLOT ${slot}`, frac: (i + f) / n }; bus.dirty = true; });
+    const ch = meta.channels === 2 ? 2 : 1, rate = Number(meta.samplerate) || KO2_NATIVE_RATE;
+    const buf = pcmToBuffer(pcm, ch, rate);
+    if (!buf) return null;
+    const sl = this.occupied(slot);
+    if (sl) this.waves.set(slot, { bytes: sl.bytes, buf, meta });
+    const set = clone(INIT_SETTINGS), hw = holder().settings.workshop;
+    set.workshop.rate = hw.rate;
+    set.workshop.channel = ch === 1 ? 'mono' : 'stereo';
+    const name = (typeof meta.name === 'string' && meta.name) || `KO2_${String(slot).padStart(3, '0')}`;
+    const smp = addSample(name, buf, { settings: set, preset: null, presetDirty: false });
+    smp.category = PLAN.of(slot)?.id ?? null;
+    return smp;
+  },
 };
+
+DEVMAP.bytesOf = slot => KO2.occupied(slot)?.bytes ?? null;
+DEVMAP.deviceKey = () => (KO2.info?.serial ? 'sn:' + KO2.info.serial : 'default');
 
 /** Für Diagnose in der Browser-Konsole erreichbar (window.__KO2) */
 (globalThis as unknown as { __KO2?: typeof KO2 }).__KO2 = KO2;

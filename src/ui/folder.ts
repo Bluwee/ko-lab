@@ -5,6 +5,7 @@
 import { getRender } from '../audio/render';
 import { encodeWav, exportName } from '../audio/wav';
 import { bus, status } from '../state/bus';
+import { DB } from '../state/db';
 import { STATE, current } from '../state/store';
 import { exportBatch, exportCurrent, setBusy } from './actions';
 import { $ } from './dom';
@@ -15,23 +16,10 @@ type DirHandle = FileSystemDirectoryHandle & {
 };
 type PickerWindow = Window & { showDirectoryPicker?: (o: { id?: string; mode?: string; startIn?: string }) => Promise<DirHandle> };
 
+/** Handle bleibt wie bisher in ko-lab/kv/folder (seit Runde 10 über state/db.ts, Version 2) */
 const IDB = {
-  db(): Promise<IDBDatabase> {
-    return new Promise((res, rej) => {
-      const r = indexedDB.open('ko-lab', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-  },
-  async get<T>(k: string): Promise<T | undefined> {
-    const d = await this.db();
-    return new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result as T); q.onerror = () => rej(q.error); });
-  },
-  async set(k: string, v: unknown): Promise<void> {
-    const d = await this.db();
-    return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
-  },
+  get: <T>(k: string) => DB.get<T>('kv', k),
+  set: (k: string, v: unknown) => DB.put('kv', k, v),
 };
 
 export const FOLDER = {

@@ -5,11 +5,15 @@
    ===================================================================== */
 import { KO2 } from '../../midi/ko2Device';
 import { bus, status } from '../../state/bus';
+import { LIBRARY } from '../../state/library';
+import { PERSIST } from '../../state/persist';
 import { STATE, type Sample } from '../../state/store';
 import { importFiles, loadStarterKit, removeSample } from '../actions';
 import { button, emptyState, setKind, setLabel } from '../components';
 import { DEVICEUI } from '../device';
 import { $ } from '../dom';
+import { LABACT } from './labActions';
+import { LABLIST } from './labList';
 import { H, MIME_SLOT, MIME_SMP, shortName, type Src } from './model';
 import { VOICES } from './voices';
 
@@ -42,8 +46,7 @@ export const LIB = {
     $('#homeKit').addEventListener('click', () => { void loadStarterKit(); });
     $('#homeImport').addEventListener('click', () => $<HTMLInputElement>('#fileIn').click());
 
-    // Auswahl aus den Listen → Display; Doppelklick auf Slot = umbenennen (wie im Sample-Tool)
-    $('#koSrc').addEventListener('click', e => { const r = (e.target as Element).closest<HTMLElement>('.ko-row[data-id]'); if (r) { H.sel = { kind: 'lab', id: +r.dataset.id! }; bus.dirty = true; } });
+    // Auswahl aus den Listen → Display (KO-LAB-Liste: labList.ts); Doppelklick auf Slot = umbenennen (wie im Sample-Tool)
     $('#koSlots').addEventListener('click', e => {
       if ((e.target as Element).closest('[data-play],[data-pull1],[data-del]')) return;
       const r = (e.target as Element).closest<HTMLElement>('.ko-row[data-slot]'); if (r) { H.sel = { kind: 'dev', slot: +r.dataset.slot! }; bus.dirty = true; }
@@ -56,7 +59,7 @@ export const LIB = {
     // Drag & Drop: KO-LAB-Sample → Pad (Upload), Slot → KO-LAB (Zurückholen)
     $('#koSrc').addEventListener('dragstart', e => {
       const r = (e.target as Element).closest<HTMLElement>('.ko-row[data-id]'); if (!r || !e.dataTransfer) return;
-      const id = +r.dataset.id!, ids = DEVICEUI.src.set.has(id) ? STATE.samples.filter(s => DEVICEUI.src.set.has(s.id)).map(s => s.id) : [id];
+      const id = +r.dataset.id!, ids = DEVICEUI.src.set.has(id) ? LABLIST.ids().filter(x => DEVICEUI.src.set.has(x)) : [id];
       e.dataTransfer.setData(MIME_SMP, JSON.stringify(ids)); e.dataTransfer.effectAllowed = 'copy';
     });
     $('#koSlots').addEventListener('dragstart', e => {
@@ -96,7 +99,11 @@ export const LIB = {
   render(): void {
     const v = this.view(), live = H.live(), connected = !!KO2.client || KO2.slots.length > 0;
     document.querySelectorAll<HTMLElement>('#libView button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    const emptyDev = v === 'dev' && !connected, emptyLab = v === 'lab' && !STATE.samples.length;
+    const emptyDev = v === 'dev' && !connected, emptyLab = v === 'lab' && !STATE.samples.length && !LIBRARY.folders.length;
+    if (emptyLab) {
+      const t = this.emptyLab.querySelector('h3')!, msg = PERSIST.loading ? 'BIBLIOTHEK WIRD GELADEN …' : 'NOCH KEINE SAMPLES';
+      if (t.textContent !== msg) t.textContent = msg;
+    }
     this.emptyDev.hidden = !emptyDev; this.emptyLab.hidden = !emptyLab;
     if (emptyDev) {
       const t = this.emptyDev.querySelector('.txt')!, msg = KO2.state === 'off' ? 'Verbinde deinen K.O. II, um seine Samples zu sehen.' : KO2.msg();
@@ -109,7 +116,8 @@ export const LIB = {
     $('#koFilter').hidden = v !== 'dev' || !connected;
     $('#koNames').hidden = v !== 'dev';
     $('#libCount').textContent = v === 'dev' ? (connected ? String(KO2.slots.length) : '') : String(STATE.samples.length);
-    $('#libInfo').textContent = v === 'dev' ? `${DEVICEUI.visibleSlots().length} SLOTS` : `${STATE.samples.length} IN KO-LAB`;
+    const fo = LIBRARY.open();
+    $('#libInfo').textContent = v === 'dev' ? `${DEVICEUI.visibleSlots().length} SLOTS` : fo ? `${LABLIST.ids().length} IM ORDNER` : `${STATE.samples.length} IN KO-LAB`;
 
     // Aktionsleiste: erscheint erst bei Markierung
     const n = v === 'dev' ? DEVICEUI.dev.set.size : DEVICEUI.src.set.size;
@@ -122,7 +130,19 @@ export const LIB = {
     setLabel(up, live ? 'AUF K.O. II LADEN' : 'ERST K.O. II VERBINDEN');
     up.disabled = !live || KO2.state !== 'ready' || !plan.length;
     ['#koPull', '#koRename', '#koDelete'].forEach(id => { $(id).hidden = v !== 'dev'; });
+    document.querySelectorAll<HTMLElement>('#selBar .lab-act').forEach(b => { b.hidden = v !== 'lab'; });
+    setLabel($('#labRemove'), fo ? 'AUS ORDNER NEHMEN' : 'ENTFERNEN');
     $('#libTarget').hidden = !(v === 'lab' && n > 0 && live);
+  },
+
+  /** Tastatur in der Ansicht KO-LAB: Strg+A, Entf, F2, Esc (wie in der K.O.-II-Liste). true = verarbeitet */
+  key(e: KeyboardEvent): boolean {
+    if (this.view() !== 'lab') return false;
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); DEVICEUI.src.all(LABLIST.ids()); bus.dirty = true; return true; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && DEVICEUI.src.set.size) { e.preventDefault(); LABACT.remove(); return true; }
+    if (e.key === 'F2' && DEVICEUI.src.set.size) { e.preventDefault(); LABACT.rename(); return true; }
+    if (e.key === 'Escape') { DEVICEUI.src.clear(); DEVICEUI.dev.clear(); bus.dirty = true; return true; }
+    return false;
   },
 
   /* ------------------------------------------------------------------ LADEN (Drag & Drop / Touch) */

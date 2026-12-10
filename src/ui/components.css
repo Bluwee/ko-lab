@@ -73,3 +73,35 @@
 .tile b{font-size:var(--fs-s);letter-spacing:.12em}
 .tile span{font-size:var(--fs-m);text-transform:none;letter-spacing:0;color:var(--ink2);line-height:1.35}
 .tile:hover{border-color:var(--anth)}
+
+/* Menü (Runde 10) – ▾-Tasten, Rechtsklick/langes Drücken */
+.menu{position:absolute;z-index:80;min-width:200px;max-width:min(320px,calc(100vw - 16px));max-height:70vh;overflow-y:auto;background:var(--body);border:1.5px solid var(--anth);border-radius:var(--r);box-shadow:var(--sh-pop);padding:var(--s1);display:flex;flex-direction:column}
+.menu-t{font-size:var(--fs-xs);font-weight:800;letter-spacing:.12em;color:var(--ink2);padding:var(--s2) var(--s3) var(--s1)}
+.menu-i{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:var(--hit);padding:0 var(--s3);border:none;border-radius:8px;background:transparent;font-size:11px;font-weight:800;letter-spacing:.06em;text-align:left;white-space:nowrap}
+.menu-i small{font-size:9.5px;color:var(--ink2);font-weight:700}
+.menu-i:hover:not(:disabled),.menu-i:focus-visible{background:var(--mid)}
+.menu-i.on{background:var(--anth);color:#fff}
+.menu-i.on small{color:#BDBDB6}
+.menu-i:disabled{opacity:.45}
+.menu-sep{height:1px;background:var(--line);margin:var(--s1) var(--s2)}
+
+/* Dialog (Runde 10) – natives <dialog> */
+.modal{border:none;border-radius:var(--r-l);padding:var(--s5);background:var(--body);color:var(--ink);box-shadow:var(--sh-pop);width:min(560px,calc(100vw - 24px));display:flex;flex-direction:column;gap:var(--s3)}
+.modal:not([open]){display:none}
+.modal::backdrop{background:rgba(17,17,17,.45)}
+.modal h3{margin:0;font-size:var(--fs-s);letter-spacing:.14em}
+.modal-b{display:flex;flex-direction:column;gap:var(--s3);align-items:flex-start}
+.modal .sum{margin:0;font-size:var(--fs-s);font-weight:800;letter-spacing:.06em;line-height:1.5;background:var(--disp);color:#EDEDE6;border-radius:var(--r-s);padding:var(--s3)}
+.modal .acts{display:flex;justify-content:flex-end;gap:var(--s2);flex-wrap:wrap}
+
+/* Slot-Plan-Editor (Runde 10) */
+#planEd{display:flex;flex-direction:column;gap:var(--s1)}
+.pl-head,.pl-row{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px auto;gap:var(--s1);align-items:center}
+.pl-head span{font-size:9.5px;font-weight:800;letter-spacing:.12em;color:var(--ink2)}
+.pl-row input{min-width:0;min-height:var(--hit);border:1.5px solid var(--line);border-radius:7px;background:#fff;font:inherit;font-size:12px;font-weight:800;padding:0 6px;text-transform:uppercase}
+.pl-row input[type=number]{text-align:center}
+.pl-row input.bad{border-color:#C0262D;background:#FBE3E3;color:#C0262D}
+.pl-b{display:flex;gap:var(--s1)}
+.pl-msg.err{color:#C0262D;font-weight:700}
+.pl-moves{font-size:var(--fs-xs);display:flex;flex-direction:column;gap:2px}
+.pl-moves b{letter-spacing:.1em;color:var(--orange)}

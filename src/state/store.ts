@@ -31,6 +31,8 @@ export interface PadParams { mode: PlayMode; vol: number; pitch: number; attack:
 export const PAD_DEFAULT: PadParams = { mode: 'oneshot', vol: 0, pitch: 0, attack: 0, release: 40, pan: 0 };
 export const padOf = (s: Sample): PadParams => s.pad || (s.pad = { ...PAD_DEFAULT });
 
+export type SampleSource = { kind: 'file'; blob: Blob } | { kind: 'kit'; key: string };
+
 export interface Sample {
   id: number;
   name: string;
@@ -45,7 +47,14 @@ export interface Sample {
   loop?: boolean;
   /** SOUND EDIT: Wiedergabe-Parameter (Pads der Startseite) */
   pad?: PadParams;
+  /** Kategorie aus dem Slot-Plan (Runde 10) – steuert „AUTO nach Kategorie“ beim Laden eines Ordners */
+  category?: string | null;
+  createdAt?: number;
+  /** Herkunft für die Persistenz: Original-Datei (wie importiert) oder Starter-Kit-Kennung; sonst PCM aus `buffer` */
+  source?: SampleSource;
   /* interne Caches */
+  /** SHA-256 der Kanaldaten (Render-Cache/Geräte-Abgleich), wird mitgespeichert */
+  _srcHash?: string;
   _prep?: { key: string; buf: AudioBuffer };
   _at?: { thr: number; r: Range };
   _rc?: Map<string, RegionBuffer>;
@@ -75,10 +84,18 @@ export const holder = (): Holder => current() || STATE.template;
 export function addSample(name: string, buffer: AudioBuffer, from: Holder): Sample {
   const smp: Sample = {
     id: STATE.nextId++, name, buffer, settings: clone(from.settings), preset: from.preset, presetDirty: from.presetDirty,
-    manualTrim: null, analysis: null,
+    manualTrim: null, analysis: null, createdAt: Date.now(),
   };
   STATE.samples.push(smp);
   return smp;
+}
+
+/** Eindeutiger Name in der Liste: `Name`, `Name_2`, `Name_3` … */
+export function uniqueName(name: string, except?: Sample): string {
+  const taken = new Set(STATE.samples.filter(s => s !== except).map(s => s.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  const base = name.replace(/_\d+$/, '');
+  for (let k = 2; ; k++) { const n = `${base}_${k}`; if (!taken.has(n.toLowerCase())) return n; }
 }
 
 /** Nächste freie Nummer für automatisch benannte Samples, z. B. `Synth_Rec_03` */

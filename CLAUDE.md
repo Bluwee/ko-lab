@@ -16,6 +16,7 @@ npm run build        # Production-Build → dist/ (inkl. sw.js)
 npm run preview -- --base /ko-lab/   # Build unter dem GitHub-Pages-Subpfad testen
 npm run icons        # App-Icons (SVG + PNG) nach public/ neu erzeugen
 npm run shots -- after   # Bildschirm-Matrix (8 Größen × 3 Zustände, Simulator) → shots/after/ (Dev-Server muss laufen)
+npm run test:r10        # Runde-10-Test: Bibliothek, Ordner laden, Slot-Plan, Persistenz (Simulator, Dev-Server muss laufen)
 ```
 
 Deployment: jeder Push auf `main` → `.github/workflows/deploy.yml` (Node 20, `npm ci`, Typecheck, Build, GitHub Pages).
@@ -25,13 +26,13 @@ Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*.
 
 | Ordner | Inhalt |
 |---|---|
-| `state/` | `settings.ts` (Datenmodell Werkstatt + FX, `INIT_SETTINGS`), `store.ts` (`STATE`, Samples, `current()`/`holder()`, `Sample.loop` für nahtlose Loops), `music.ts` (Skalen, Akkorde, Scale-Snap), `bus.ts` (entkoppelt Audio/MIC/MIDI von der UI: `dirty`, `status()`, `onTransport()`) |
+| `state/` | `settings.ts` (Datenmodell Werkstatt + FX, `INIT_SETTINGS`), `store.ts` (`STATE`, Samples, `current()`/`holder()`, `Sample.loop` für nahtlose Loops), `music.ts` (Skalen, Akkorde, Scale-Snap), `bus.ts` (entkoppelt Audio/MIC/MIDI von der UI: `dirty`, `status()`, `onTransport()`), `db.ts` (IndexedDB `ko-lab` v2, `STORAGE`), `slotPlan.ts` (`PLAN`, `FACTORY_PLAN`), `library.ts` (`LIBRARY`: Ordner, Slot-Zuweisung), `persist.ts` (`PERSIST`: Laden/Speichern der Bibliothek, `TRASH`) |
 | `audio/` | `graph.ts` **Shared DSP Graph**, `engine.ts` (Vorschau, A/B, Loop, Meter), `live.ts` (Live-FX-Bus für Pads/Keys/Slices/Melodien), `render.ts` (Offline-Export + Hintergrund-Analyse), `prepare.ts` (Auto-Trim, Zero-Crossing, Region-Puffer, `trimRecording`), `synths.ts` (Rhodes, Sub Bass, Dusty Pad), `wav.ts` (16-Bit-PCM + TPDF-Dither), `capture.ts` (Recorder-Abgriff), `procedural.ts` (Hall-IR, Crackle-Puffer, 2×-Dezimation), `demo.ts`, `starterKit.ts` (6 One-Shots per `OfflineAudioContext`), `sequencer.ts` (16-Step-Lookahead-Scheduler, Swing, Grooves, Offline-Bounce), `output.ts` (Ausgabegerät per `setSinkId`) |
 | `audio/worklets/` | `crusher.worklet.ts` (Bits + Sample-Rate-Reduktion), `tape.worklet.ts` (ADAA-Sättigung + Vinyl-Crackle), `recorder.worklet.ts`, `loader.ts` (lädt in jeden Live-/Offline-Kontext, Fallback) |
 | `presets/` | 9 klassische + 3 Hip-Hop/Soul-Presets (`J Dilla Swing Warmth`, `Lo-Fi Tape Loop`, `Crisp Vinyl Snare`) |
-| `midi/` | `manager.ts` (WebMIDI, Hot-Plug, SysEx nur auf Anfrage), `drivers.ts` (K.O. II, Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks), `ko2Sysex.ts` (EP-133-SysEx: packed7, Framing, FILE-Client), `ko2Device.ts` (Geräte-Dienst: Slots, Speicher, Upload/Löschen/Vorhören/Zurückholen) |
+| `midi/` | `manager.ts` (WebMIDI, Hot-Plug, SysEx nur auf Anfrage), `drivers.ts` (K.O. II, Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks), `ko2Sysex.ts` (EP-133-SysEx: packed7, Framing, FILE-Client), `ko2Device.ts` (Geräte-Dienst: Slots, Speicher, Upload/Löschen/Vorhören/Zurückholen), `deviceMap.ts` (`DEVMAP`: was KO-LAB wohin geschrieben hat), `ko2Render.ts` (Render-Cache + `THROUGHPUT`), `folderSync.ts` (`SYNC`: Ordner laden = Plan → Sichern → Diff-Upload) |
 | `mic/` | `input.ts` (Geräteauswahl, Gain, kein Monitoring), `yin.ts` (Pitch 70–1100 Hz), `keyfinder.ts` (Krumhansl-Schmuckler), `hum.ts` (Offline-Melodie-Extraktion), `melody.ts` (Live-Player + Offline-Render), `smf.ts` (SMF Type 0) |
-| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `home/` (Startseite: `index.ts` Fassade `HOME`, `model.ts`, `face.ts`, `voices.ts`, `soundEdit.ts`, `library.ts`, `onboarding.ts`), `home.css`, `miniWave.ts`, `shell.ts` (Kopf, Statuspille, Sheets ⚙/?), `components.ts`/`components.css`/`tokens.css` (Bausteine, Runde 9), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
+| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `home/` (Startseite: `index.ts` Fassade `HOME`, `model.ts`, `face.ts`, `voices.ts`, `soundEdit.ts`, `library.ts`, `onboarding.ts`, `labList.ts` (KO-LAB-Liste), `labActions.ts` (`LABACT`), `folders.ts` (Ordnerleiste, Laden)), `home.css`, `miniWave.ts`, `shell.ts` (Kopf, Statuspille, Sheets ⚙/?), `components.ts`/`components.css`/`tokens.css` (Bausteine, Runde 9; `menu`, `modal` ab Runde 10), `slotPlanUI.ts` (Slot-Plan-Editor im ⚙), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
 
 Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur wenn `bus.dirty`), Waveform, Meter, den MIC-Tab und den SEQ-Playhead (`SEQUI.frame()` läuft immer, damit die Playhead-Queue auch in anderen Tabs abgebaut wird).
 
@@ -140,6 +141,30 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
 - **Prüfung:** `npm run shots -- <label>` gegen den Simulator (8 Größen × 3 Zustände: kein Querscroll, einzeilige Labels,
   genau eine Primary im Bild, Falz ab 1280 × 720, 44 px bei Touch). Vor jedem UI-Commit grün halten.
 
+## Bibliothek, Ordner, Slot-Plan & Persistenz (Runde 10, v2.9)
+
+- **Persistenz** (`state/persist.ts`, IndexedDB `ko-lab` **v2**): Stores `kv`, `samples` (nur Metadaten/Settings/Pad/Trim),
+  `sources` (Audio einmalig: Originaldatei als Blob, Aufnahmen als Float32-PCM, Starter-Kit nur als Schlüssel → neu erzeugt),
+  `folders`, `slotPlan`, `renders` (LRU 300 MB), `device`. Laden vor dem ersten Rendern der Liste, Speichern entprellt 500 ms
+  über `bus.dirty` (`PERSIST.schedule()`), `pagehide` sichert. Starter-Kit nur beim allerersten Start (`kv`/`seeded`).
+  `ui/folder.ts` nutzt `DB` (ein eigener v1-Opener würde an der v2-DB scheitern). Neue Stores → Version erhöhen (Runde 12: v3).
+- **Ordner** (`LIBRARY`): Ordner enthält Verweise (`sampleId` + feste `slot` oder AUTO). AUTO = nach Kategorie (nächster freier
+  Slot im Bereich, sonst Rückfall USER 1) oder fortlaufend ab Startslot. Feste Slots werden zuerst reserviert; Konflikte
+  `dup`/`range`/`full` → rot, Laden gesperrt.
+- **Ordner laden** (`SYNC`, Doppelklick/▶ LADEN): Plan gegen `DEVMAP` (je Gerät: Seriennummer, sonst `default`; „unser“ nur
+  bei gleicher Dateigröße) → UNVERÄNDERT / ERSETZT / NEU / FREMD. Fremde Slots werden **vorher** per `fetchSlot` in den Ordner
+  „GESICHERT VOM K.O. II · <Datum>“ zurückgeholt (scheitert das, bricht der Lauf ab). Optional Rest des vorherigen Ordners
+  löschen (nur Slots, die KO-LAB selbst geschrieben hat). Alles in **einem** `KO2.run`, ABBRUCH nur zwischen zwei Samples.
+- **Render-Cache** (`ko2Render.ts`): Schlüssel = SHA-256 der Quelle + `hashOf(settings)` + Rate; Upload weiterhin exakt
+  über `renderSample` (Shared-DSP-Regel). Übertragungsrate für die Zeitschätzung in `kolab.ko2bps` (`kolab.ko2rate` ist die Upload-Samplerate).
+- **Slot-Plan** (`PLAN`, ⚙ → SLOT-PLAN): eigene Kategorien mit Bereichen 1–999, Überlappung/Lücken live geprüft, Übernehmen
+  verschiebt nie etwas am Gerät (verschobene belegte Slots werden nur angezeigt). Wirkt auf Bank-Reiter, Filter, Gruppen A–D,
+  KATEGORIE ▾, AUTO und Ziel-Bank. `KO2_BANKS` = Werksplan (`FACTORY_PLAN`).
+- **KO-LAB-Aktionen** in `#selBar`: IN ORDNER ▾, UMBENENNEN (1 = inline, n = Muster `Name_##`), KATEGORIE ▾, BEARBEITEN,
+  DUPLIZIEREN, EXPORTIEREN, ENTFERNEN (Rückfrage + 8 s RÜCKGÄNGIG, Papierkorb `TRASH`); im Ordner AUS ORDNER NEHMEN.
+  Schmal: weniger Tasten, Rest unter MEHR ▾. Tasten: Entf, F2, Strg+A, Esc, Shift-Bereich; Rechtsklick = Menü.
+- Am K.O. II ändert Entfernen/Umbenennen in KO-LAB nichts. Projekte bleiben unberührt (Hinweis einmalig beim ersten Laden).
+
 ## Audio-Ausgabe (Runde 6)
 
 - `audio/output.ts` (`OUTPUT`): Ausgabegerät des **einen** Live-`AudioContext` per `setSinkId` (nur Chrome/Edge ≥ 110,
@@ -166,7 +191,7 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
 
 1. ~~K.O.-II-Anbindung über USB-C SysEx~~ **umgesetzt (Runde 4)**: Slots lesen, Upload, Löschen, Umbenennen, Vorhören, Zurückholen, echter Speicherstand. Offen: Live-Test am Gerät auswerten, Projekt-Backup (nur lesend), eigene Kategorien/Slot-Pläne (Backlog P2) auf den Upload-Plan aufsetzen.
 2. MIDI-Learn: CC → Knob-Mapping (Event `cc` ist bereits im Manager vorhanden).
-3. Persistenz der Sample-Liste (IndexedDB/OPFS), Projekt-Export.
+3. ~~Persistenz der Sample-Liste~~ **umgesetzt (Runde 10, IndexedDB)**. Offen: Projekt-Export (Bibliothek als Datei).
 4. Hum → Quantisierung auf das SEQ-BPM-Raster inkl. Swing (`swingOffset` aus `audio/sequencer.ts` wiederverwenden).
 5. SEQ: mehr als 6 Spuren/Pattern-Ketten, Step-Velocity per MIDI, Launchpad-LEDs als Step-Anzeige.
 

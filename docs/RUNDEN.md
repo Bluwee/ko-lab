@@ -525,7 +525,7 @@ Vorher-/Nachher-Screenshots (v2.7 vs. neu) dem Nutzer zeigen.
 
 ---
 
-## Runde 10 · Bibliothek, Ordner mit 1-Klick-Laden & eigener Slot-Plan · Status: offen
+## Runde 10 · Bibliothek, Ordner mit 1-Klick-Laden & eigener Slot-Plan · Status: v2.9, Simulator grün (`npm run test:r10`, Matrix 24/24) · **Abnahme am Gerät offen**
 
 **Nutzerfeedback (10.12., Bruder nach dem Praxistest v2.8):**
 1. „In der Ansicht KO-LAB kann ich Samples markieren, aber dann nur **Auswahl aufheben** oder **Auf K.O. II laden**.
@@ -638,6 +638,17 @@ Reihenfolge per Ziehen. Ein Sample kann in mehreren Ordnern liegen. Samples per 
   nach Sicherung überschrieben (gesicherter Ordner enthält sie).
 - Slot-Plan: KICK 1–45 / VOX 46–99 → Bank-Reiter zeigen beide, AUTO legt ein VOX-Sample auf 46.
 - Abbruch mitten im Laden → Geräte-Karte konsistent. Neuladen der Seite → Samples, Ordner, Slot-Plan, Bearbeitungen sind da.
+
+### Umsetzung (v2.9) · Abweichungen vom Plan
+
+- Kein lokaler Kit-Branch vorhanden → nichts zu übernehmen.
+- Audio liegt in einem eigenen Store `sources` (einmal geschrieben), Metadaten in `samples` → Umbenennen/Kategorie schreibt
+  kein Audio neu. Aufnahmen/Resamples als Float32-PCM statt WAV (verlustfrei, kein Dekodieren nötig).
+- Übertragungsrate für die Zeitschätzung in `kolab.ko2bps` (`kolab.ko2rate` war schon die Upload-Samplerate).
+- Schmale Bibliothek: unter 900 px wandern BEARBEITEN/KATEGORIE/DUPLIZIEREN/EXPORTIEREN unter MEHR ▾, unter 560 px auch IN ORDNER/UMBENENNEN.
+- Nicht umgesetzt (optional/später): Ordner per Touch umsortieren (Desktop: Chip auf Chip ziehen), UMZIEHEN beim Slot-Plan,
+  Pads-Ansicht eines Ordners vor dem Laden.
+- Test: `tools/r10test.mjs` (Playwright, frisches Profil, nur Simulator) deckt alle Testpunkte oben ab.
 
 ### Abnahme am Gerät (mit dem Bruder)
 

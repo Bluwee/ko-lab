@@ -5,10 +5,12 @@
    ===================================================================== */
 import { copyText } from './clip';
 import { OUTPUT } from '../audio/output';
-import { KO2, KO2_BANKS, bankOf } from '../midi/ko2Device';
+import { KO2, bankOf } from '../midi/ko2Device';
 import { MIDI } from '../midi/manager';
 import { KO2_RATES, ko2RateLabel, type Ko2Rate, type Ko2SampleMeta, type Ko2Slot } from '../midi/ko2Sysex';
 import { bus, status } from '../state/bus';
+import { LIBRARY } from '../state/library';
+import { PLAN } from '../state/slotPlan';
 import { STATE } from '../state/store';
 import { estimateExport } from './app';
 import { $, esc, fmtBytes } from './dom';
@@ -35,18 +37,17 @@ class Selection<T> {
 export const DEVICEUI = {
   src: new Selection<number>(),     // KO-LAB-Sample-IDs
   dev: new Selection<number>(),     // Slot-Nummern auf dem Gerät
-  filter: -1 as number,             // -1 = alle Bänke, sonst Index in KO2_BANKS
+  filter: -1 as number,             // -1 = alle Kategorien, sonst Index in PLAN.cats (eigener Slot-Plan)
   skip: true,
-  sigSrc: '', sigDev: '', sigFilter: '',
+  sigDev: '', sigFilter: '', planRev: -1,
 
   build(): void {
-    $('#koTargetBank').innerHTML = KO2_BANKS.map((b, i) => `<button data-v="${i}">${b.label}<small>${b.from}–${b.to}</small></button>`).join('');
     $('#koConnect').addEventListener('click', () => { void this.connect(); });
     $('#koRefresh').addEventListener('click', () => { void KO2.refresh(); });
     $('#koCap').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('button'); if (b) KO2.setCapacity(b.dataset.v === '64' ? 64 : 128); });
     // ALLE MARKIEREN wirkt auf die sichtbare Liste (Quelle KO-LAB oder K.O. II), AUFHEBEN auf beide
     $('#koAll').addEventListener('click', () => {
-      if ($('#homeLib').dataset.view === 'lab') { this.src.all(STATE.samples.map(s => s.id)); bus.dirty = true; } else this.selectAll();
+      if ($('#homeLib').dataset.view === 'lab') { this.src.all(LIBRARY.visibleSamples().map(s => s.id)); bus.dirty = true; } else this.selectAll();
     });
     $('#selClear').addEventListener('click', () => { this.src.clear(); this.dev.clear(); bus.dirty = true; });
     $('#koRate').innerHTML = KO2_RATES.map(r => `<button data-v="${r}">${ko2RateLabel(r)}<small>${r === 46875 ? 'STANDARD' : 'AB OS 2.5'}</small></button>`).join('');
@@ -55,17 +56,13 @@ export const DEVICEUI = {
     $('#koStart').addEventListener('input', () => { bus.dirty = true; });
     $('#koTargetBank').addEventListener('click', e => {
       const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return;
-      const bank = KO2_BANKS[+b.dataset.v!];
+      const bank = PLAN.cats[+b.dataset.v!]; if (!bank) return;
       let s: number = bank.from;
       if (this.skip) while (s <= bank.to && KO2.occupied(s)) s++;
       ($('#koStart') as HTMLInputElement).value = String(Math.min(s, 999));
       bus.dirty = true;
     });
     $('#koFilter').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('button'); if (b) { this.filter = +b.dataset.v!; bus.dirty = true; } });
-    $('#koSrc').addEventListener('click', e => {
-      const row = (e.target as Element).closest<HTMLElement>('.ko-row[data-id]'); if (!row) return;
-      this.src.click(+row.dataset.id!, STATE.samples.map(s => s.id), (e as MouseEvent).shiftKey); bus.dirty = true;
-    });
     $('#koSlots').addEventListener('click', e => {
       const t = e.target as Element;
       const play = t.closest<HTMLElement>('[data-play]');
@@ -170,7 +167,7 @@ export const DEVICEUI = {
   },
 
   visibleSlots(): number[] {
-    const b = this.filter >= 0 ? KO2_BANKS[this.filter] : null;
+    const b = this.filter >= 0 ? PLAN.cats[this.filter] : null;
     return KO2.slots.filter(s => !b || (s.slot >= b.from && s.slot <= b.to)).map(s => s.slot);
   },
   selectAll(): void { this.dev.all(this.visibleSlots()); bus.dirty = true; },
@@ -207,7 +204,7 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
 
   planNow() {
     const start = Number(($('#koStart') as HTMLInputElement).value) || 1;
-    const samples = STATE.samples.filter(s => this.src.set.has(s.id));
+    const samples = LIBRARY.visibleSamples().filter(s => this.src.set.has(s.id));
     return KO2.plan(samples, start, this.skip);
   },
 
@@ -289,16 +286,20 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
         + (repl ? ` · <span class="warn">ersetzt ${repl} belegte${repl > 1 ? '' : 'n'} Slot${repl > 1 ? 's' : ''}</span>` : '')
         + (used + planBytes > cap ? ' · <span class="warn">passt nicht in den Speicher</span>' : '');
     }
-    // Filter-Leiste mit Zählern
-    const counts = KO2_BANKS.map(b => KO2.slots.filter(s => s.slot >= b.from && s.slot <= b.to).length);
-    const fsig = this.filter + '|' + counts.join(',') + '|' + KO2.slots.length + '|' + live;
+    // Filter-Leiste (eigener Slot-Plan) mit Zählern und Speicher je Kategorie
+    if (this.planRev !== PLAN.rev) {
+      this.planRev = PLAN.rev;
+      if (this.filter >= PLAN.cats.length) this.filter = -1;
+      $('#koTargetBank').innerHTML = PLAN.cats.map((b, i) => `<button data-v="${i}" title="${b.name} · Slots ${b.from}–${b.to}">${b.name}<small>${b.from}–${b.to}</small></button>`).join('');
+    }
+    const counts = PLAN.cats.map(b => KO2.slots.filter(s => s.slot >= b.from && s.slot <= b.to));
+    const fsig = this.filter + '|' + PLAN.rev + '|' + counts.map(c => c.length).join(',') + '|' + KO2.slots.length + '|' + live;
     if (fsig !== this.sigFilter) {
       this.sigFilter = fsig;
       const n = (c: number) => (live ? `<small>${c}</small>` : '');
       $('#koFilter').innerHTML = `<button data-v="-1" class="${this.filter < 0 ? 'on' : ''}" title="Alle Bänke"><b>ALLE</b>${n(KO2.slots.length)}</button>` +
-        KO2_BANKS.map((b, i) => `<button data-v="${i}" class="${this.filter === i ? 'on' : ''}" title="${b.label} · Slots ${b.from}–${b.to} · ${counts[i]} belegt"><b>${b.label}</b>${n(counts[i])}</button>`).join('');
+        PLAN.cats.map((b, i) => `<button data-v="${i}" class="${this.filter === i ? 'on' : ''}" title="${b.name} · Slots ${b.from}–${b.to} · ${counts[i].length} belegt · ${fmtBytes(counts[i].reduce((a, s) => a + s.bytes, 0))}"><b>${b.name}</b>${n(counts[i].length)}</button>`).join('');
     }
-    this.renderSrc();
     this.renderDev();
     this.renderDiag();
   },
@@ -306,16 +307,6 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
   estBytes(id: number): number {
     const s = STATE.samples.find(x => x.id === id); if (!s) return 0;
     return Math.round(estimateExport(s).bytes * KO2.uploadRate / s.settings.workshop.rate);
-  },
-
-  renderSrc(): void {
-    this.src.prune(STATE.samples.map(s => s.id));
-    const sig = STATE.samples.map(s => s.id + ':' + s.name + ':' + (this.src.set.has(s.id) ? 1 : 0) + ':' + this.estBytes(s.id)).join('|');
-    if (sig === this.sigSrc) return;
-    this.sigSrc = sig;
-    $('#koSrc').innerHTML = STATE.samples.length
-      ? STATE.samples.map((s, i) => `<div class="ko-row${this.src.set.has(s.id) ? ' sel' : ''}" data-id="${s.id}" draggable="true"><span class="ck"></span><span class="sn">${String(i + 1).padStart(2, '0')}</span><span class="nm">${esc(s.name)}</span><span class="sz">≈${fmtBytes(this.estBytes(s.id))}</span><span></span></div>`).join('')
-      : '';
   },
 
   renderDev(): void {
@@ -336,8 +327,9 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     $('#koSlots').innerHTML = h || '<div class="ko-empty">IN DIESER BANK IST NICHTS BELEGT</div>';
   },
 
-  /** Tastatur (nur im K.O.-II-Tab): Strg+A, Entf, Esc. true = verarbeitet */
+  /** Tastatur (nur im K.O.-II-Tab, Ansicht K.O. II – KO-LAB: home/library.ts): Strg+A, Entf, Esc. true = verarbeitet */
   key(e: KeyboardEvent): boolean {
+    if ($('#homeLib').dataset.view === 'lab') return false;
     if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); this.selectAll(); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); void this.deleteSel(); return true; }
     if (e.key === 'Escape') { this.dev.clear(); this.src.clear(); bus.dirty = true; return true; }

@@ -8,7 +8,8 @@ Alles bleibt an `CLAUDE.md` gebunden (Shared-DSP-Regel, Touch-Regeln, Design-Sys
 
 ## P1 · Mehrfachauswahl & Massen-Aktionen in der Sample-Liste
 
-> Stand Runde 4: Im K.O.-II-Tab umgesetzt (Antippen, Shift-Bereich, Strg+A, Entf, Esc; Löschen/Zurückholen/Umbenennen). Für die KO-LAB-Sample-Liste selbst noch offen.
+> Stand Runde 4: Im K.O.-II-Tab umgesetzt (Antippen, Shift-Bereich, Strg+A, Entf, Esc; Löschen/Zurückholen/Umbenennen).
+> Stand Runde 10 (v2.9): auch in der KO-LAB-Liste (Entfernen mit RÜCKGÄNGIG, Umbenennen mit Muster, Kategorie, Duplizieren, Export nur Auswahl, In Ordner). Offen: Umsortieren per Drag.
 
 **Problem im Original-Tool:** Samples nur einzeln auswählbar, kein Strg+A, kein Entf, alles einzeln löschen/verschieben.
 
@@ -22,7 +23,8 @@ Alles bleibt an `CLAUDE.md` gebunden (Shared-DSP-Regel, Touch-Regeln, Design-Sys
 
 ## P2 · Eigene Kategorien & frei definierbare Slot-Bereiche
 
-> Stand Runde 4: Direkter Upload auf frei wählbare Slot-Nummern + Gerätebänke im K.O.-II-Tab vorhanden. Eigene Kategorien/Slot-Pläne fehlen noch.
+> Stand Runde 4: Direkter Upload auf frei wählbare Slot-Nummern + Gerätebänke im K.O.-II-Tab vorhanden.
+> Stand Runde 10 (v2.9): eigener Slot-Plan (⚙), Kategorie + feste Slots pro Sample im Ordner, AUTO-Slot. Offen: Vorlagen als JSON teilen.
 
 **Problem auf dem Gerät/Original-Tool:** Feste Kategorien mit festen 100er-Blöcken (Kicks, Snares, Cymbals, Perc, Bass, Melodic, Loops, User 1, User 2 …).
 Wer nur 40 Kicks hat, verschenkt 60 Plätze; eigene Kategorien wie „Vocals“ oder „Hi-Hats“ gehen nicht. Neue Aufnahmen landen automatisch in User 1/2.
@@ -45,6 +47,7 @@ Wer nur 40 Kicks hat, verschenkt 60 Plätze; eigene Kategorien wie „Vocals“ 
   - **PITCH fein** (Cent) zusätzlich zu Halbtönen.
 - Button **`ALS NEUES SAMPLE SPEICHERN`**: rendert das bearbeitete Sample (Export-Pfad `renderSample`) und legt es als neues Sample mit neutralen `INIT_SETTINGS` in die Liste (`Snare_Dusty_v2`) → wie Resampling, kein doppeltes Processing.
 - Zusammen mit Roadmap-Punkt „Persistenz der Sample-Liste (IndexedDB/OPFS)“: eigene **Bibliothek**, die über Sessions hinweg bleibt. Ohne Persistenz ist P3 nur halb so viel wert → Persistenz direkt mit umsetzen.
+  **Stand Runde 10 (v2.9): Persistenz umgesetzt** (IndexedDB, Rack/Pad-Parameter/Trim bleiben erhalten).
 
 ## P4 · Speicher & Formate an aktuelle Hardware/Firmware anpassen
 
@@ -67,7 +70,7 @@ Wer nur 40 Kicks hat, verschenkt 60 Plätze; eigene Kategorien wie „Vocals“ 
 - Im offiziellen Tool wurde bei einer Melodie keine Waveform angezeigt (Fehler dort, nicht in KO-LAB). KO-LAB soll für jedes importierbare Sample immer eine Waveform zeigen; bei Decode-Fehlern klare Meldung statt leerer Fläche.
 - Positiv hervorgehoben: Presets als 1-Klick-Sounds, CHOP-Tab, MIC-Recording, Nutzung am Tablet, installierbar als App. Diese Bereiche bei Umbauten nicht verschlechtern.
 
-## Nachtrag Praxistest 10.12.2026 (v2.8) → Runde 10
+## Nachtrag Praxistest 10.12.2026 (v2.8) → Runde 10 (umgesetzt in v2.9, Abnahme am Gerät offen)
 
 - KO-LAB-Liste: markierte Samples lassen sich nur hochladen oder abwählen – Entfernen, Umbenennen, In-Ordner fehlen.
 - Ordner in KO-LAB („Jungle Drums“, „Boom Bap“), Doppelklick lädt den ganzen Ordner auf den K.O. II, Slot pro Sample festlegbar.
