@@ -249,6 +249,8 @@ export const LIB = {
   async deleteSel(): Promise<void> {
     const s = H.sel; if (!s) return;
     if (s.kind === 'lab') {
+      // Mehrfachauswahl: dieselbe Aktion wie ENTFERNEN in der Aktionsleiste (alle markierten, mit RÜCKGÄNGIG)
+      if (DEVICEUI.src.set.size > 1 || (DEVICEUI.src.set.size === 1 && DEVICEUI.src.set.has(s.id))) { LABACT.remove(); return; }
       const smp = STATE.samples.find(x => x.id === s.id); if (!smp) return;
       if (!window.confirm(`„${smp.name}“ aus der KO-LAB-Liste entfernen?\n(Auf dem K.O. II ändert sich nichts.)`)) return;
       removeSample(smp.id); VOICES.renders.delete(smp.id); H.sel = null; return;

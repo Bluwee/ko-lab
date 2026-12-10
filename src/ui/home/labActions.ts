@@ -36,8 +36,11 @@ export const LABACT = {
     $('#undoBtn').addEventListener('click', () => this.restore());
   },
 
-  /** Markierte Samples in Listen-Reihenfolge */
-  samples(): Sample[] { return LIBRARY.visibleSamples().filter(s => DEVICEUI.src.set.has(s.id)); },
+  /** ALLE markierten Samples (auch durch Reiter/Suche gerade ausgeblendete), sichtbare zuerst in Listen-Reihenfolge */
+  samples(): Sample[] {
+    const vis = LIBRARY.visibleSamples().filter(s => DEVICEUI.src.set.has(s.id)), seen = new Set(vis.map(s => s.id));
+    return [...vis, ...STATE.samples.filter(s => DEVICEUI.src.set.has(s.id) && !seen.has(s.id))];
+  },
 
   /** Aktionsmenü (MEHR ▾ bzw. Rechtsklick) */
   menu(at: HTMLElement | { x: number; y: number }, more = false): void {
@@ -54,7 +57,7 @@ export const LABACT = {
       { label: f ? 'AUS ORDNER NEHMEN' : 'ENTFERNEN', hint: 'ENTF', onClick: () => this.remove() },
     ];
     // MEHR ▾ zeigt nur, was in der schmalen Leiste fehlt; Rechtsklick zeigt alles
-    menu(at, more ? items.slice(0, 6) : items, `${n} MARKIERT`);
+    menu(at, more ? items.slice(0, 6).filter(i => !/^(UMBENENNEN|EXPORTIEREN)/.test(i.label)) : items, `${n} MARKIERT`);
   },
 
   toFolder(at: HTMLElement | { x: number; y: number }): void {
@@ -138,7 +141,7 @@ export const LABACT = {
       return;
     }
     const n = list.length;
-    if (!window.confirm(`${n} Sample${n > 1 ? 's' : ''} entfernen?\nAuf dem K.O. II ändert sich nichts.`)) return;
+    if (!window.confirm(`${n} Sample${n > 1 ? 's' : ''} aus KO-LAB entfernen? Auf dem K.O. II ändert sich nichts.`)) return;
     this.finish();
     const items: Trashed[] = list.map(smp => ({
       smp, index: STATE.samples.indexOf(smp),

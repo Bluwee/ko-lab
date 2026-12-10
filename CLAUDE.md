@@ -163,7 +163,7 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
   KATEGORIE ▾, AUTO und Ziel-Bank. `KO2_BANKS` = Werksplan (`FACTORY_PLAN`).
 - **KO-LAB-Aktionen** in `#selBar`: IN ORDNER ▾, UMBENENNEN (1 = inline, n = Muster `Name_##`), KATEGORIE ▾, BEARBEITEN,
   DUPLIZIEREN, EXPORTIEREN, ENTFERNEN (Rückfrage + 8 s RÜCKGÄNGIG, Papierkorb `TRASH`); im Ordner AUS ORDNER NEHMEN.
-  Schmal: weniger Tasten, Rest unter MEHR ▾. Tasten: Entf, F2, Strg+A, Esc, Shift-Bereich; Rechtsklick = Menü.
+  Schmal: weniger Tasten, Rest unter MEHR ▾ (LADEN, UMBENENNEN, EXPORTIEREN, ENTFERNEN, AUFHEBEN immer sichtbar; alle Aktionen und der Display-Löschknopf wirken auf alle Markierten). Tasten: Entf, F2, Strg+A, Esc, Shift-Bereich; Rechtsklick = Menü.
 - Am K.O. II ändert Entfernen/Umbenennen in KO-LAB nichts. Projekte bleiben unberührt (Hinweis einmalig beim ersten Laden).
 
 ## Kategorien in der KO-LAB-Bibliothek (Runde 11, v2.10)
