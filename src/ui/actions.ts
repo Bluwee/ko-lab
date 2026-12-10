@@ -9,7 +9,10 @@ import { renderStarterKit } from '../audio/starterKit';
 import { downloadBlob, encodeWav, exportName } from '../audio/wav';
 import { PRESETS, applyPreset } from '../presets';
 import { bus, status } from '../state/bus';
+import { categorize } from '../state/categorize';
+import { LIBRARY } from '../state/library';
 import { clone, setPath } from '../state/settings';
+import { PLAN } from '../state/slotPlan';
 import { STATE, addSample, current, holder, type Holder, type Sample, type Tab } from '../state/store';
 import { UI } from './app';
 import { CHOP } from './chop';
@@ -79,6 +82,30 @@ export function addRecorded(name: string, buffer: AudioBuffer, from: Holder): Sa
 }
 
 const AUDIO_EXT = /\.(wav|wave|mp3|ogg|oga|opus|flac|m4a|mp4|aac|aif|aiff|webm)$/i;
+/** Ordnerpfad je Datei aus einem Verzeichnis-Drop (oberster Ordner zuerst) */
+const DIRS = new WeakMap<File, string[]>();
+
+/** Drop mit Dateien und/oder Ordnern (rekursiv). Einträge müssen synchron im Drop-Event gelesen werden. */
+export function importDrop(dt: DataTransfer): Promise<void> {
+  const entries = [...(dt.items || [])].map(i => (i.kind === 'file' ? i.webkitGetAsEntry?.() : null) || null);
+  if (!entries.some(e => e?.isDirectory)) return importFiles(dt.files);
+  const out: File[] = [];
+  const walk = async (e: FileSystemEntry, dirs: string[]): Promise<void> => {
+    if (e.isFile) {
+      const f = await new Promise<File>((res, rej) => (e as FileSystemFileEntry).file(res, rej)).catch(() => null);
+      if (f) { DIRS.set(f, dirs); out.push(f); }
+      return;
+    }
+    const rd = (e as FileSystemDirectoryEntry).createReader();
+    for (;;) {
+      const batch = await new Promise<FileSystemEntry[]>((res, rej) => rd.readEntries(res, rej)).catch(() => []);
+      if (!batch.length) break;
+      for (const c of batch) await walk(c, [...dirs, e.name]);
+    }
+  };
+  return (async () => { for (const e of entries) if (e) await walk(e, []); await importFiles(out); })();
+}
+
 export async function importFiles(fileList: FileList | File[]): Promise<void> {
   const files = [...fileList].filter(f => AUDIO_EXT.test(f.name) || (f.type || '').startsWith('audio/'));
   if (!files.length) { status('KEINE AUDIODATEIEN ERKANNT', 'err'); return; }
@@ -86,6 +113,8 @@ export async function importFiles(fileList: FileList | File[]): Promise<void> {
   const h = holder(), from: Holder = { settings: clone(h.settings), preset: h.preset, presetDirty: h.presetDirty };
   let first: Sample | null = null;
   const fails: string[] = [];
+  const picked = PLAN.byId(LIBRARY.cat);   // Regel 1: Import in einen geöffneten Reiter
+  const cats = new Map<string, number>();
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     status(`DECODE ${i + 1}/${files.length} · ${f.name}`, 'busy', 0);
@@ -94,6 +123,10 @@ export async function importFiles(fileList: FileList | File[]): Promise<void> {
       const buf = await ctx.decodeAudioData(ab);
       const smp = addSample(f.name.replace(/\.[^.]+$/, ''), buf, from);
       smp.source = { kind: 'file', blob: f };   // Original bleibt für die Persistenz erhalten
+      const dirs = DIRS.get(f) || (f.webkitRelativePath ? f.webkitRelativePath.split('/').slice(0, -1) : []);
+      const c = picked || categorize(smp.name, buf.duration, dirs);
+      smp.category = c?.id;
+      cats.set(c?.name || 'UNSORTIERT', (cats.get(c?.name || 'UNSORTIERT') || 0) + 1);
       if (!first) first = smp;
       bus.dirty = true;
     } catch (e) { console.warn(e); fails.push(f.name); }
@@ -101,7 +134,7 @@ export async function importFiles(fileList: FileList | File[]): Promise<void> {
   if (first && !current()) selectSample(first.id);
   else if (first) UI.syncControls();
   if (fails.length) status(`${files.length - fails.length} GELADEN · ${fails.length} FEHLER: ${fails.join(', ')}`, 'err', 7000);
-  else status(`${files.length} SAMPLE${files.length > 1 ? 'S' : ''} GELADEN`, 'ok');
+  else status(`${files.length} IMPORTIERT · ${[...cats].sort((a, b) => b[1] - a[1]).map(([n, k]) => `${k} ${n}`).join(' · ')}`, 'ok', 6000);
 }
 
 /** 1-Klick-Starter-Kit: 6 prozedurale One-Shots wie normale Uploads in die Liste (gleiche Vorlage wie Importe) */
@@ -117,7 +150,7 @@ export async function loadStarterKit(): Promise<void> {
     if (from.settings.workshop.channel === 'stereo') from.settings.workshop.channel = 'mono';
     const at = STATE.samples.length;
     let first: Sample | null = null;
-    for (const k of kit) { const smp = addSample(k.name, k.buffer, from); smp.source = { kind: 'kit', key: k.name }; if (!first) first = smp; }
+    for (const k of kit) { const smp = addSample(k.name, k.buffer, from); smp.source = { kind: 'kit', key: k.name }; smp.category = categorize(k.name, k.buffer.duration)?.id; if (!first) first = smp; }
     if (first && !current()) selectSample(first.id); else UI.syncControls();
     status(at === 0
       ? 'STARTER KIT GELADEN · 6 SAMPLES · PLAY → SEQ FÜR DEN ERSTEN BEAT'

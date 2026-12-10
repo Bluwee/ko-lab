@@ -24,6 +24,8 @@ import { fmtSec } from './ui/dom';
 import { registerServiceWorker } from './pwa';
 import { MIDI } from './midi/manager';
 import { PERSIST } from './state/persist';
+import { categorize } from './state/categorize';
+import { PLAN } from './state/slotPlan';
 import { PLANUI } from './ui/slotPlanUI';
 import { selectSample } from './ui/actions';
 
@@ -70,5 +72,12 @@ registerServiceWorker();
 void PERSIST.load().then(r => {
   if (STATE.selectedId == null && STATE.samples.length) selectSample(STATE.samples[0].id);
   PLANUI.reset();
+  // Runde 11: Samples ohne Kategorie (aus v2.9 und älter) einmal nach Name/Länge einsortieren
+  try {
+    if (!localStorage.getItem('kolab.cat.v1')) {
+      for (const s of STATE.samples) if (!PLAN.byId(s.category)) s.category = categorize(s.name, s.buffer.duration)?.id;
+      localStorage.setItem('kolab.cat.v1', '1'); bus.dirty = true;
+    }
+  } catch { /* ok */ }
   if (r.first || PERSIST.failed) HOME.autoKit();   // ohne Gerät sofort spielbar: Pads der Startseite spielen das Starter-Kit
 });

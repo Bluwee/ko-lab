@@ -16,6 +16,7 @@ npm run build        # Production-Build → dist/ (inkl. sw.js)
 npm run preview -- --base /ko-lab/   # Build unter dem GitHub-Pages-Subpfad testen
 npm run icons        # App-Icons (SVG + PNG) nach public/ neu erzeugen
 npm run shots -- after   # Bildschirm-Matrix (8 Größen × 3 Zustände, Simulator) → shots/after/ (Dev-Server muss laufen)
+npm run test:r11        # Runde-11-Test: Kategorie-Reiter, Import-Regeln, Laden nach Kategorie (Simulator)
 npm run test:r10        # Runde-10-Test: Bibliothek, Ordner laden, Slot-Plan, Persistenz (Simulator, Dev-Server muss laufen)
 ```
 
@@ -26,7 +27,7 @@ Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*.
 
 | Ordner | Inhalt |
 |---|---|
-| `state/` | `settings.ts` (Datenmodell Werkstatt + FX, `INIT_SETTINGS`), `store.ts` (`STATE`, Samples, `current()`/`holder()`, `Sample.loop` für nahtlose Loops), `music.ts` (Skalen, Akkorde, Scale-Snap), `bus.ts` (entkoppelt Audio/MIC/MIDI von der UI: `dirty`, `status()`, `onTransport()`), `db.ts` (IndexedDB `ko-lab` v2, `STORAGE`), `slotPlan.ts` (`PLAN`, `FACTORY_PLAN`), `library.ts` (`LIBRARY`: Ordner, Slot-Zuweisung), `persist.ts` (`PERSIST`: Laden/Speichern der Bibliothek, `TRASH`) |
+| `state/` | `settings.ts` (Datenmodell Werkstatt + FX, `INIT_SETTINGS`), `store.ts` (`STATE`, Samples, `current()`/`holder()`, `Sample.loop` für nahtlose Loops), `music.ts` (Skalen, Akkorde, Scale-Snap), `bus.ts` (entkoppelt Audio/MIC/MIDI von der UI: `dirty`, `status()`, `onTransport()`), `db.ts` (IndexedDB `ko-lab` v2, `STORAGE`), `slotPlan.ts` (`PLAN`, `FACTORY_PLAN`), `library.ts` (`LIBRARY`: Ordner, Slot-Zuweisung), `persist.ts` (`PERSIST`: Laden/Speichern der Bibliothek, `TRASH`), `categorize.ts` (Kategorie aus Ordner-/Dateiname/Länge) |
 | `audio/` | `graph.ts` **Shared DSP Graph**, `engine.ts` (Vorschau, A/B, Loop, Meter), `live.ts` (Live-FX-Bus für Pads/Keys/Slices/Melodien), `render.ts` (Offline-Export + Hintergrund-Analyse), `prepare.ts` (Auto-Trim, Zero-Crossing, Region-Puffer, `trimRecording`), `synths.ts` (Rhodes, Sub Bass, Dusty Pad), `wav.ts` (16-Bit-PCM + TPDF-Dither), `capture.ts` (Recorder-Abgriff), `procedural.ts` (Hall-IR, Crackle-Puffer, 2×-Dezimation), `demo.ts`, `starterKit.ts` (6 One-Shots per `OfflineAudioContext`), `sequencer.ts` (16-Step-Lookahead-Scheduler, Swing, Grooves, Offline-Bounce), `output.ts` (Ausgabegerät per `setSinkId`) |
 | `audio/worklets/` | `crusher.worklet.ts` (Bits + Sample-Rate-Reduktion), `tape.worklet.ts` (ADAA-Sättigung + Vinyl-Crackle), `recorder.worklet.ts`, `loader.ts` (lädt in jeden Live-/Offline-Kontext, Fallback) |
 | `presets/` | 9 klassische + 3 Hip-Hop/Soul-Presets (`J Dilla Swing Warmth`, `Lo-Fi Tape Loop`, `Crisp Vinyl Snare`) |
@@ -164,6 +165,17 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
   DUPLIZIEREN, EXPORTIEREN, ENTFERNEN (Rückfrage + 8 s RÜCKGÄNGIG, Papierkorb `TRASH`); im Ordner AUS ORDNER NEHMEN.
   Schmal: weniger Tasten, Rest unter MEHR ▾. Tasten: Entf, F2, Strg+A, Esc, Shift-Bereich; Rechtsklick = Menü.
 - Am K.O. II ändert Entfernen/Umbenennen in KO-LAB nichts. Projekte bleiben unberührt (Hinweis einmalig beim ersten Laden).
+
+## Kategorien in der KO-LAB-Bibliothek (Runde 11, v2.10)
+
+- **Zwei Achsen:** Kategorie (Reiter `#koFilter`, genau eine je Sample, = Slot-Plan-Kategorien + `UNSORTIERT`) und Ordner (Leiste oben).
+  Eine Reiter-Leiste für beide Ansichten; Auswahl = `LIBRARY.cat` (`kolab.lib.cat`), `DEVICEUI.filter` ist daraus abgeleitet → KICK bleibt KICK.
+  `LIBRARY.visibleSamples()` filtert nach Ordner, Reiter, Suche (`#labSearch`, `/`) und sortiert (`#labSort`, nur ohne Ordner).
+- **Import** (`importFiles`/`importDrop`): geöffneter Reiter → Ordnername (Verzeichnis-Drop rekursiv, `+ PC-ORDNER` = `#dirIn`)
+  → Dateiname (ganze Wörter, `state/categorize.ts`) → > 2,5 s = LOOP → UNSORTIERT. Gleichstand = UNSORTIERT. Altbestand einmalig (`kolab.cat.v1`).
+- **Umsortieren:** Samples auf einen Reiter ziehen, `KATEGORIE ▾`, `Alt+1 … Alt+0`.
+- **Laden:** ZIEL `NACH KATEGORIE` (`DEVICEUI.auto`, Standard) → `KO2.planByCat` (freie Slots je Kategorie, ohne → USER 1);
+  Kategorie voll → Rückfrage „IN USER 1 LADEN“. Bank-Taste oder AB SLOT schaltet auf fortlaufend um. Punkt in der Zeile = liegt auf dem K.O. II.
 
 ## Audio-Ausgabe (Runde 6)
 

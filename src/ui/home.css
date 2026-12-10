@@ -116,7 +116,7 @@ body.tab-ko2 .main{grid-template-columns:minmax(0,1fr)}
 .lib-mem .ko-bar .used{background:var(--anth)}
 .lib.is-empty .lib-body{display:none}
 .lib-body{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2)}
-.lib[data-view="dev"] .lib-lab,.lib[data-view="lab"] .lib-dev,.lib[data-view="lab"] .lib-tabs{display:none}
+.lib[data-view="dev"] .lib-lab,.lib[data-view="lab"] .lib-dev{display:none}
 .lib-main{min-width:0;display:flex;flex-direction:column;gap:var(--s2)}
 .lib-bar{display:flex;align-items:center;gap:var(--s1);font-size:var(--fs-xs);color:var(--ink2);font-weight:700}
 .lib-bar > span{margin-right:auto}
@@ -205,3 +205,11 @@ body.tab-ko2 .main{grid-template-columns:minmax(0,1fr)}
 .undo span{margin-right:auto}
 .undo .key{background:#fff;color:var(--ink);box-shadow:none}
 #koAbort{margin-left:auto}
+
+/* Runde 11 · Kategorien in KO-LAB: Suche, Sortierung, Punkt „auf dem K.O. II“, Ziel nach Kategorie */
+.lib-q{flex:1 1 120px;min-width:0;max-width:240px;height:var(--hit);padding:0 10px;border:1.5px solid var(--mid-d);border-radius:var(--r2,6px);background:#fff;font:inherit;font-size:12px}
+.lib-sort{height:var(--hit);border:1.5px solid var(--mid-d);border-radius:var(--r2,6px);background:var(--mid);font:inherit;font-size:10px;font-weight:800;letter-spacing:.06em}
+.ko-row .nm .od{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--anth);margin-right:6px;vertical-align:middle}
+#koStart.dim{opacity:.4}
+.lt-row #koAutoT{flex:0 0 auto;white-space:nowrap}
+.lib-bar{flex-wrap:wrap}

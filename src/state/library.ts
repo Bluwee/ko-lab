@@ -25,6 +25,18 @@ export const LIBRARY = {
   folders: [] as Folder[],
   /** geöffneter Ordner in der Ansicht KO-LAB (null = ALLE) */
   openId: null as string | null,
+  /** Kategorie-Reiter (Runde 11): '' = ALLE, '_none' = UNSORTIERT, sonst Kategorie-ID; gilt für beide Ansichten */
+  cat: (() => { try { return localStorage.getItem('kolab.lib.cat') || ''; } catch { return ''; } })(),
+  query: '',
+  sort: 'list' as 'list' | 'name' | 'new' | 'len',
+  setCat(id: string): void { this.cat = id; try { localStorage.setItem('kolab.lib.cat', id); } catch { /* ok */ } bus.dirty = true; },
+  /** Sample gehört zum Reiter? (Kategorie, die es im Slot-Plan nicht mehr gibt = UNSORTIERT) */
+  inCat(s: Sample, cat?: string): boolean {
+    if (cat === undefined) cat = LIBRARY.cat;
+    if (!cat) return true;
+    const c = PLAN.byId(s.category);
+    return cat === '_none' ? !c : c?.id === cat;
+  },
 
   sorted(): Folder[] { return this.folders.slice().sort((a, b) => a.order - b.order); },
   get(id: string | null | undefined): Folder | null { return id ? this.folders.find(f => f.id === id) || null : null; },
@@ -103,8 +115,13 @@ export const LIBRARY = {
   /** Samples der aktuell sichtbaren KO-LAB-Liste (geöffneter Ordner oder alle) */
   visibleSamples(): Sample[] {
     const f = this.open();
-    if (!f) return STATE.samples;
-    return f.items.map(x => STATE.samples.find(s => s.id === x.sampleId)).filter((s): s is Sample => !!s);
+    const all = f ? f.items.map(x => STATE.samples.find(s => s.id === x.sampleId)).filter((s): s is Sample => !!s) : STATE.samples;
+    const q = this.query.trim().toLowerCase();
+    const out = all.filter(s => this.inCat(s) && (!q || s.name.toLowerCase().includes(q)));
+    if (f || this.sort === 'list') return out;
+    const key = this.sort;
+    return out.slice().sort((a, b) => key === 'name' ? a.name.localeCompare(b.name, 'de', { numeric: true })
+      : key === 'new' ? (b.createdAt || 0) - (a.createdAt || 0) : b.buffer.duration - a.buffer.duration);
   },
 
   /**

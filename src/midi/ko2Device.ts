@@ -5,7 +5,7 @@
 import { hashOf } from '../audio/render';
 import { bus, status } from '../state/bus';
 import { INIT_SETTINGS, clone } from '../state/settings';
-import { FACTORY_PLAN, PLAN } from '../state/slotPlan';
+import { FACTORY_PLAN, PLAN, type SlotCat } from '../state/slotPlan';
 import { addSample, holder, type Sample } from '../state/store';
 import { DEVMAP } from './deviceMap';
 import { THROUGHPUT, renderForKo2, slotHash } from './ko2Render';
@@ -326,6 +326,23 @@ export const KO2 = {
    * Upload-Plan: Samples der Reihe nach ab `start` auf Slots verteilen.
    * skipOccupied = true → belegte Slots überspringen (sicher), sonst ersetzen.
    */
+  /**
+   * Runde 11: jedes Sample in den nächsten freien Slot seiner Kategorie (ohne Kategorie → USER 1).
+   * `over` = passt nicht mehr in seine Kategorie. `force` legt alle in diese Kategorie, `used` teilt reservierte Slots.
+   */
+  planByCat(samples: Sample[], skipOccupied: boolean, force: SlotCat | null = null, used = new Set<number>()): { items: UploadPlanItem[]; over: Sample[] } {
+    const items: UploadPlanItem[] = [], over: Sample[] = [];
+    for (const smp of samples) {
+      const c = force || PLAN.byId(smp.category) || PLAN.fallback();
+      let slot = c.from;
+      while (slot <= c.to && (used.has(slot) || (skipOccupied && this.occupied(slot)))) slot++;
+      if (slot > c.to) { over.push(smp); continue; }
+      used.add(slot);
+      items.push({ smp, slot, replaces: this.occupied(slot) });
+    }
+    return { items, over };
+  },
+
   plan(samples: Sample[], start: number, skipOccupied: boolean): UploadPlanItem[] {
     const out: UploadPlanItem[] = [];
     let slot = Math.max(1, Math.min(999, Math.round(start)));

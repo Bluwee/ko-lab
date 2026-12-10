@@ -8,7 +8,7 @@ import { status } from '../state/bus';
 import { getPath } from '../state/settings';
 import { STATE, addSample, current, holder, type Tab } from '../state/store';
 import { HOME } from './home';
-import { applyToAll, exportBatch, exportCurrent, importFiles, loadStarterKit, onSettingChange, removeSample, selectPreset, selectSample, setTab } from './actions';
+import { applyToAll, exportBatch, exportCurrent, importDrop, importFiles, loadStarterKit, onSettingChange, removeSample, selectPreset, selectSample, setTab } from './actions';
 import { UI } from './app';
 import { CHOP } from './chop';
 import { $ } from './dom';
@@ -66,6 +66,8 @@ export function bindEvents(): void {
   ['#btnKitEmpty', '#btnKitDisp', '#btnKit'].forEach(id => $(id).addEventListener('click', e => { e.stopPropagation(); void loadStarterKit(); }));
   $('#btnPickDisp').addEventListener('click', e => { e.stopPropagation(); fileIn.click(); });
   fileIn.addEventListener('change', () => { if (fileIn.files) void importFiles(fileIn.files); fileIn.value = ''; });
+  const dirIn = $<HTMLInputElement>('#dirIn');   // PC-Ordner samt Unterordnern (Kategorie aus dem Ordnernamen)
+  dirIn.addEventListener('change', () => { if (dirIn.files) void importFiles(dirIn.files); dirIn.value = ''; });
   $('#btnDemo').addEventListener('click', () => {
     const ctx = ENGINE.init();
     const smp = addSample('DEMO_BOOMBAP_90BPM', makeDemoBuffer(ctx.sampleRate), holder());
@@ -101,7 +103,7 @@ export function bindEvents(): void {
   window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; drop.classList.add('show'); });
   window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; });
   window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) drop.classList.remove('show'); });
-  window.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; drop.classList.remove('show'); void importFiles(e.dataTransfer!.files); });
+  window.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; drop.classList.remove('show'); void importDrop(e.dataTransfer!); });
   // Tabs, MIDI, Ordner-Export
   $('#tabs').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('.tab'); if (b) SHELL.pick(b.dataset.tab as Tab); });
   $('#btnMidi').addEventListener('click', () => { void connectMidi(); });

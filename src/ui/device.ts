@@ -11,7 +11,9 @@ import { KO2_RATES, ko2RateLabel, type Ko2Rate, type Ko2SampleMeta, type Ko2Slot
 import { bus, status } from '../state/bus';
 import { LIBRARY } from '../state/library';
 import { PLAN } from '../state/slotPlan';
-import { STATE } from '../state/store';
+import { STATE, type Sample } from '../state/store';
+import type { UploadPlanItem } from '../midi/ko2Device';
+import { modal } from './components';
 import { estimateExport } from './app';
 import { $, esc, fmtBytes } from './dom';
 
@@ -37,8 +39,12 @@ class Selection<T> {
 export const DEVICEUI = {
   src: new Selection<number>(),     // KO-LAB-Sample-IDs
   dev: new Selection<number>(),     // Slot-Nummern auf dem Gerät
-  filter: -1 as number,             // -1 = alle Kategorien, sonst Index in PLAN.cats (eigener Slot-Plan)
+  /** Index in PLAN.cats (-1 = ALLE, -2 = UNSORTIERT, nur KO-LAB) – abgeleitet aus LIBRARY.cat, damit KICK in beiden Ansichten KICK bleibt */
+  get filter(): number { return LIBRARY.cat === '_none' ? -2 : PLAN.cats.findIndex(c => c.id === LIBRARY.cat); },
+  set filter(v: number) { LIBRARY.setCat(v >= 0 && PLAN.cats[v] ? PLAN.cats[v].id : v === -2 ? '_none' : ''); },
   skip: true,
+  /** ZIEL = NACH KATEGORIE (Runde 11) statt fortlaufend ab Slot */
+  auto: true,
   sigDev: '', sigFilter: '', planRev: -1,
 
   build(): void {
@@ -53,15 +59,16 @@ export const DEVICEUI = {
     $('#koRate').innerHTML = KO2_RATES.map(r => `<button data-v="${r}">${ko2RateLabel(r)}<small>${r === 46875 ? 'STANDARD' : 'AB OS 2.5'}</small></button>`).join('');
     $('#koRate').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('button'); if (b) KO2.setUploadRate(Number(b.dataset.v) as Ko2Rate); });
     $('#koSkip').addEventListener('click', () => { this.skip = !this.skip; bus.dirty = true; });
-    $('#koStart').addEventListener('input', () => { bus.dirty = true; });
+    $('#koStart').addEventListener('input', () => { this.auto = false; bus.dirty = true; });
     $('#koTargetBank').addEventListener('click', e => {
       const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return;
       const bank = PLAN.cats[+b.dataset.v!]; if (!bank) return;
       let s: number = bank.from;
       if (this.skip) while (s <= bank.to && KO2.occupied(s)) s++;
       ($('#koStart') as HTMLInputElement).value = String(Math.min(s, 999));
-      bus.dirty = true;
+      this.auto = false; bus.dirty = true;
     });
+    $('#koAutoT').addEventListener('click', () => { this.auto = !this.auto; bus.dirty = true; });
     $('#koFilter').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('button'); if (b) { this.filter = +b.dataset.v!; bus.dirty = true; } });
     $('#koSlots').addEventListener('click', e => {
       const t = e.target as Element;
@@ -205,15 +212,38 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
   planNow() {
     const start = Number(($('#koStart') as HTMLInputElement).value) || 1;
     const samples = LIBRARY.visibleSamples().filter(s => this.src.set.has(s.id));
-    return KO2.plan(samples, start, this.skip);
+    return this.auto ? KO2.planByCat(samples, this.skip).items : KO2.plan(samples, start, this.skip);
+  },
+  /** Vorschau „8 PERC → 312–319 · 2 KICK → 46, 47“ */
+  planText(plan: UploadPlanItem[]): string {
+    const g = new Map<string, number[]>();
+    for (const p of plan) { const n = PLAN.of(p.slot)?.name || '?'; g.set(n, [...(g.get(n) || []), p.slot]); }
+    return [...g].map(([n, s]) => {
+      const run = s.every((x, i) => !i || x === s[i - 1] + 1);
+      return `<b>${s.length} ${esc(n)}</b> → ${run && s.length > 2 ? s[0] + '–' + s[s.length - 1] : s.slice(0, 6).join(', ') + (s.length > 6 ? ' …' : '')}`;
+    }).join(' · ');
   },
 
   async upload(): Promise<void> {
-    const plan = this.planNow();
+    let plan = this.planNow();
+    if (this.auto) {
+      const samples = LIBRARY.visibleSamples().filter(s => this.src.set.has(s.id));
+      const r = KO2.planByCat(samples, this.skip);
+      if (r.over.length) {
+        const body = document.createElement('p'); body.className = 'txt';
+        body.textContent = `${r.over.length} Sample${r.over.length > 1 ? 's passen' : ' passt'} nicht mehr in ${r.over.length > 1 ? 'ihre' : 'seine'} Kategorie (${r.over.slice(0, 4).map(s => s.name).join(', ')}${r.over.length > 4 ? ' …' : ''}). Alternativ den Slot-Plan unter ⚙ ändern.`;
+        const fb = PLAN.fallback();
+        if (!(await modal({ title: 'KATEGORIE VOLL', body, ok: `IN ${fb.name} LADEN`, cancel: 'ABBRECHEN' }))) return;
+        const used = new Set(r.items.map(p => p.slot));
+        const extra = KO2.planByCat(r.over, this.skip, fb, used);
+        if (extra.over.length) status(`${extra.over.length} PASSEN AUCH NICHT IN ${fb.name}`, 'err', 4000);
+        plan = [...r.items, ...extra.items];
+      }
+    }
     if (!plan.length) { status('ERST KO-LAB-SAMPLES MARKIEREN', 'err', 2500); return; }
     const repl = plan.filter(p => p.replaces);
     if (repl.length && !window.confirm(`${repl.length} belegte${repl.length > 1 ? '' : 'n'} Slot${repl.length > 1 ? 's' : ''} werden ERSETZT:\n\n${repl.slice(0, 12).map(p => `${p.slot}: ${p.replaces!.name}`).join('\n')}\n\nFortfahren?`)) return;
-    if (plan.length < this.src.set.size) status(`NUR ${plan.length} VON ${this.src.set.size} PASSEN BIS SLOT 999`, 'err', 4000);
+    if (!this.auto && plan.length < this.src.set.size) status(`NUR ${plan.length} VON ${this.src.set.size} PASSEN BIS SLOT 999`, 'err', 4000);
     await KO2.upload(plan);
     this.sigDev = ''; bus.dirty = true;
   },
@@ -269,6 +299,8 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     ['#koDelete', '#koPull', '#koNames'].forEach(id => { ($(id) as HTMLButtonElement).disabled = !can || (id !== '#koNames' && !this.dev.set.size); });
     ($('#koRename') as HTMLButtonElement).disabled = !can || this.dev.set.size !== 1;
     $('#koSkip').classList.toggle('on', this.skip);
+    $('#koAutoT').classList.toggle('on', this.auto);
+    $('#koStart').classList.toggle('dim', this.auto);
     document.querySelectorAll('#koRate button').forEach(b => b.classList.toggle('on', Number((b as HTMLElement).dataset.v) === KO2.uploadRate));
     $('#koRateHint').textContent = KO2.uploadRate === 46875
       ? 'NATIVE RATE DES K.O. II · VOLLE BANDBREITE'
@@ -282,7 +314,7 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     if (!plan.length) $('#koPlan').innerHTML = this.src.set.size ? 'Ab diesem Slot ist nichts mehr frei.' : '';
     else {
       const repl = plan.filter(p => p.replaces).length;
-      $('#koPlan').innerHTML = `<b>${plan.length}</b> → Slot <b>${plan.map(p => p.slot).slice(0, 8).join(', ')}${plan.length > 8 ? ' …' : ''}</b> · ca. <b>${fmtBytes(Math.max(0, planBytes))}</b> · ${ko2RateLabel(KO2.uploadRate).replace('KHZ', 'kHz')}`
+      $('#koPlan').innerHTML = (this.auto ? this.planText(plan) : `<b>${plan.length}</b> → Slot <b>${plan.map(p => p.slot).slice(0, 8).join(', ')}${plan.length > 8 ? ' …' : ''}</b>`) + ` · ca. <b>${fmtBytes(Math.max(0, planBytes))}</b> · ${ko2RateLabel(KO2.uploadRate).replace('KHZ', 'kHz')}`
         + (repl ? ` · <span class="warn">ersetzt ${repl} belegte${repl > 1 ? '' : 'n'} Slot${repl > 1 ? 's' : ''}</span>` : '')
         + (used + planBytes > cap ? ' · <span class="warn">passt nicht in den Speicher</span>' : '');
     }
@@ -293,8 +325,22 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
       $('#koTargetBank').innerHTML = PLAN.cats.map((b, i) => `<button data-v="${i}" title="${b.name} · Slots ${b.from}–${b.to}">${b.name}<small>${b.from}–${b.to}</small></button>`).join('');
     }
     const counts = PLAN.cats.map(b => KO2.slots.filter(s => s.slot >= b.from && s.slot <= b.to));
+    // Ansicht KO-LAB: dieselbe Reiter-Leiste, gezählt werden die Samples (geöffneter Ordner oder alle) + UNSORTIERT
+    const lab = $('#homeLib').dataset.view === 'lab';
+    if (lab) {
+      const fo = LIBRARY.open();
+      const base = fo ? fo.items.map(x => STATE.samples.find(s => s.id === x.sampleId)).filter((s): s is Sample => !!s) : STATE.samples;
+      const lc = PLAN.cats.map(c => base.filter(s => LIBRARY.inCat(s, c.id)).length), none = base.filter(s => LIBRARY.inCat(s, '_none')).length;
+      const lsig = 'lab|' + this.filter + '|' + PLAN.rev + '|' + lc.join(',') + '|' + none + '|' + base.length;
+      if (lsig !== this.sigFilter) {
+        this.sigFilter = lsig;
+        $('#koFilter').innerHTML = `<button data-v="-1" class="${this.filter === -1 ? 'on' : ''}" title="Alle Kategorien"><b>ALLE</b><small>${base.length}</small></button>` +
+          PLAN.cats.map((c, i) => `<button data-v="${i}" class="${this.filter === i ? 'on' : ''}" title="${esc(c.name)} · Samples hierher ziehen = Kategorie ändern"><b>${esc(c.name)}</b><small>${lc[i]}</small></button>`).join('') +
+          (none || this.filter === -2 ? `<button data-v="-2" class="${this.filter === -2 ? 'on' : ''}" title="Ohne Kategorie"><b>UNSORTIERT</b><small>${none}</small></button>` : '');
+      }
+    }
     const fsig = this.filter + '|' + PLAN.rev + '|' + counts.map(c => c.length).join(',') + '|' + KO2.slots.length + '|' + live;
-    if (fsig !== this.sigFilter) {
+    if (!lab && fsig !== this.sigFilter) {
       this.sigFilter = fsig;
       const n = (c: number) => (live ? `<small>${c}</small>` : '');
       $('#koFilter').innerHTML = `<button data-v="-1" class="${this.filter < 0 ? 'on' : ''}" title="Alle Bänke"><b>ALLE</b>${n(KO2.slots.length)}</button>` +

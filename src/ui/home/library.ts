@@ -6,6 +6,7 @@
 import { KO2 } from '../../midi/ko2Device';
 import { bus, status } from '../../state/bus';
 import { LIBRARY } from '../../state/library';
+import { PLAN } from '../../state/slotPlan';
 import { PERSIST } from '../../state/persist';
 import { STATE, type Sample } from '../../state/store';
 import { importFiles, loadStarterKit, removeSample } from '../actions';
@@ -31,8 +32,25 @@ export const LIB = {
     $('#koFilter').addEventListener('click', e => {
       const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return;
       const i = +b.dataset.v!;
-      if (i >= 0) H.setBankD(i, true);
+      if (i >= 0 && this.view() === 'dev') H.setBankD(i, true);
     });
+    // Samples auf einen Reiter ziehen = Kategorie ändern (Runde 11)
+    const tabs = $('#koFilter');
+    tabs.addEventListener('dragover', e => {
+      if (this.view() !== 'lab' || !e.dataTransfer || ![...e.dataTransfer.types].includes(MIME_SMP)) return;
+      const b = (e.target as Element).closest<HTMLElement>('button'); if (!b || b.dataset.v === '-1') return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    });
+    tabs.addEventListener('drop', e => {
+      const raw = e.dataTransfer?.getData(MIME_SMP), b = (e.target as Element).closest<HTMLElement>('button');
+      if (!raw || !b) return;
+      e.preventDefault(); e.stopPropagation();
+      this.setCat(JSON.parse(raw) as number[], +b.dataset.v!);
+    });
+    $('#labSearch').addEventListener('input', e => { LIBRARY.query = (e.target as HTMLInputElement).value; bus.dirty = true; });
+    $('#labSearch').addEventListener('keydown', e => { if (e.key === 'Escape') { (e.target as HTMLInputElement).value = ''; LIBRARY.query = ''; (e.target as HTMLElement).blur(); bus.dirty = true; } });
+    $('#labSort').addEventListener('change', e => { LIBRARY.sort = (e.target as HTMLSelectElement).value as typeof LIBRARY.sort; bus.dirty = true; });
+    $('#homeDir').addEventListener('click', () => $<HTMLInputElement>('#dirIn').click());
     // Leere Zustände
     this.emptyDev = emptyState({ title: 'K.O. II NICHT VERBUNDEN', text: 'Verbinde deinen K.O. II, um seine Samples zu sehen.', actions: [
       button('K.O. II VERBINDEN', 'secondary', { onClick: () => { void DEVICEUI.connect(); } }),
@@ -82,6 +100,13 @@ export const LIB = {
     pullDrop($('#koSrc'));
   },
 
+  /** Kategorie für Samples setzen (i = Index in PLAN.cats, -2 = UNSORTIERT) */
+  setCat(ids: number[], i: number): void {
+    const c = i >= 0 ? PLAN.cats[i] : null; if (i >= 0 && !c) return;
+    let n = 0;
+    for (const id of ids) { const s = STATE.samples.find(x => x.id === id); if (s) { s.category = c?.id; n++; } }
+    if (n) { status(`${n} → ${c ? c.name : 'UNSORTIERT'}`, 'ok', 2000); bus.dirty = true; }
+  },
   view(): Src { return $('#homeLib').dataset.view as Src; },
   setView(v: Src): void {
     $('#homeLib').dataset.view = v;
@@ -113,7 +138,7 @@ export const LIB = {
     $('#homeLib').classList.toggle('is-empty', emptyDev || emptyLab);
     $('#libMem').hidden = v !== 'dev' || !connected;
     $('#koRefresh').hidden = v !== 'dev' || !connected;
-    $('#koFilter').hidden = v !== 'dev' || !connected;
+    $('#koFilter').hidden = v === 'dev' ? !connected : !STATE.samples.length;
     $('#koNames').hidden = v !== 'dev';
     $('#libCount').textContent = v === 'dev' ? (connected ? String(KO2.slots.length) : '') : String(STATE.samples.length);
     const fo = LIBRARY.open();
@@ -141,6 +166,11 @@ export const LIB = {
     if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); DEVICEUI.src.all(LABLIST.ids()); bus.dirty = true; return true; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && DEVICEUI.src.set.size) { e.preventDefault(); LABACT.remove(); return true; }
     if (e.key === 'F2' && DEVICEUI.src.set.size) { e.preventDefault(); LABACT.rename(); return true; }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); $<HTMLInputElement>('#labSearch').focus(); return true; }
+    // Alt+1 … Alt+0 = erste zehn Kategorien für die Markierung
+    if (e.altKey && /^Digit\d$/.test(e.code) && DEVICEUI.src.set.size) {
+      e.preventDefault(); const d = +e.code.slice(5); this.setCat([...DEVICEUI.src.set], d === 0 ? 9 : d - 1); return true;
+    }
     if (e.key === 'Escape') { DEVICEUI.src.clear(); DEVICEUI.dev.clear(); bus.dirty = true; return true; }
     return false;
   },

@@ -82,6 +82,13 @@ export const LABLIST = {
     this.sig = ''; bus.dirty = true;
   },
 
+  /** Leerer Reiter / keine Suchtreffer */
+  none(): string {
+    if (LIBRARY.query.trim()) return 'KEINE TREFFER';
+    const c = PLAN.byId(LIBRARY.cat);
+    return c ? `NOCH KEINE ${esc(c.name)} · DATEIEN HIERHER ZIEHEN (LANDEN DIREKT IN ${esc(c.name)})` : 'NICHTS UNSORTIERT';
+  },
+
   render(): void {
     const f = LIBRARY.open(), samples = LIBRARY.visibleSamples();
     DEVICEUI.src.prune(STATE.samples.map(s => s.id));
@@ -89,9 +96,12 @@ export const LABLIST = {
     const a0 = document.activeElement as HTMLInputElement | null;
     if (a0?.matches?.('#koSrc input.nm-in') && this.editing != null) return;
     if (a0?.matches?.('#koSrc input.slot') && a0.value !== a0.defaultValue) return;
-    const rows: FolderSlot[] | null = f ? LIBRARY.slots(f) : null;
+    const vis = new Set(samples.map(s => s.id));
+    const rows: FolderSlot[] | null = f ? LIBRARY.slots(f).filter(r => vis.has(r.smp.id)) : null;
+    // Punkt = liegt (unverändert) auf dem K.O. II
+    const onDev = new Set(Object.keys(DEVMAP.map).map(Number).filter(sl => DEVMAP.ours(sl)).map(sl => DEVMAP.map[sl].sampleId));
     const occ = KO2.slots.map(s => s.slot + ':' + s.bytes).join(',');
-    const sig = (f ? f.id + f.autoMode + f.startSlot : '-') + '|' + this.editing + '|' + PLAN.rev + '|' + occ + '|' +
+    const sig = (f ? f.id + f.autoMode + f.startSlot : '-') + '|' + LIBRARY.cat + '|' + [...onDev].join(',') + '|' + this.editing + '|' + PLAN.rev + '|' + occ + '|' +
       samples.map(s => s.id + ':' + s.name + ':' + (s.category || '') + ':' + (DEVICEUI.src.set.has(s.id) ? 1 : 0) + ':' + DEVICEUI.estBytes(s.id)).join('|') +
       (rows ? '|' + rows.map(r => r.slot + (r.auto ? 'a' : 'f') + r.issue).join(',') : '');
     if (sig === this.sig) return;
@@ -100,10 +110,10 @@ export const LABLIST = {
     const act = document.activeElement as HTMLInputElement | null;
     const keep = act && act.matches?.('#koSrc input.slot') ? act.dataset.for : null;
     const box = $('#koSrc');
-    const cat = (id: string | null | undefined) => { const c = PLAN.byId(id); return c ? `<span class="ct">${esc(c.name)}</span>` : '<span class="ct none"></span>'; };
+    const cat = (id: string | null | undefined) => { if (LIBRARY.cat) return ''; const c = PLAN.byId(id); return c ? `<span class="ct">${esc(c.name)}</span>` : '<span class="ct none"></span>'; };
     const nm = (id: number, name: string, extra = '') => this.editing === id
       ? `<input class="nm-in" data-for="${id}" value="${esc(name)}" maxlength="60" aria-label="Name">`
-      : `<span class="nm">${esc(name)}${extra}</span>`;
+      : `<span class="nm">${onDev.has(id) ? '<i class="od" title="Liegt auf dem K.O. II"></i>' : ''}${esc(name)}${extra}</span>`;
     if (rows) {
       box.innerHTML = rows.length ? rows.map(r => {
         const id = r.smp.id, sel = DEVICEUI.src.set.has(id) ? ' sel' : '';
@@ -118,9 +128,9 @@ export const LABLIST = {
         return `<div class="ko-row lab fo${sel}" data-id="${id}" draggable="${this.editing === id ? 'false' : 'true'}"><span class="ck"></span>` +
           `<input class="slot${cls}" data-for="${id}" type="number" min="1" max="999" inputmode="numeric" value="${r.slot ?? ''}" title="${esc(title)}" aria-label="Ziel-Slot ${esc(r.smp.name)}">` +
           `${nm(id, r.smp.name, extra)}${cat(r.smp.category)}<span class="sz">≈${fmtBytes(DEVICEUI.estBytes(id))}</span></div>`;
-      }).join('') : '<div class="ko-empty">ORDNER IST LEER · SAMPLES MARKIEREN → „IN ORDNER“ ODER HIERHER ZIEHEN</div>';
+      }).join('') : `<div class="ko-empty">${f!.items.length ? this.none() : 'ORDNER IST LEER · SAMPLES MARKIEREN → „IN ORDNER“ ODER HIERHER ZIEHEN'}</div>`;
     } else {
-      box.innerHTML = samples.map((s, i) => `<div class="ko-row lab${DEVICEUI.src.set.has(s.id) ? ' sel' : ''}" data-id="${s.id}" draggable="${this.editing === s.id ? 'false' : 'true'}"><span class="ck"></span><span class="sn">${String(i + 1).padStart(2, '0')}</span>${nm(s.id, s.name)}${cat(s.category)}<span class="sz">≈${fmtBytes(DEVICEUI.estBytes(s.id))}</span></div>`).join('');
+      box.innerHTML = samples.map((s, i) => `<div class="ko-row lab${DEVICEUI.src.set.has(s.id) ? ' sel' : ''}" data-id="${s.id}" draggable="${this.editing === s.id ? 'false' : 'true'}"><span class="ck"></span><span class="sn">${String(i + 1).padStart(2, '0')}</span>${nm(s.id, s.name)}${cat(s.category)}<span class="sz">≈${fmtBytes(DEVICEUI.estBytes(s.id))}</span></div>`).join('') || `<div class="ko-empty">${this.none()}</div>`;
     }
     if (keep) { const el = box.querySelector<HTMLInputElement>(`input.slot[data-for="${keep}"]`); el?.focus({ preventScroll: true }); }
     if (this.editing != null) {

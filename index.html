@@ -335,14 +335,14 @@
             <div class="lib-main">
               <div class="lib-folders lib-lab" id="libFolders" aria-label="Ordner"></div>
               <div class="fold-head lib-lab" id="foldHead" hidden></div>
-              <div class="lib-bar"><span id="libInfo"></span><button class="key ghost" id="koNames" title="Namen aus den Metadaten der Slots lesen">NAMEN LADEN</button><button class="key ghost" id="koAll">ALLE MARKIEREN</button></div>
+              <div class="lib-bar"><span id="libInfo"></span><input class="lib-lab lib-q" id="labSearch" type="search" placeholder="Suchen … ( / )" aria-label="Samples suchen"><select class="lib-lab lib-sort" id="labSort" aria-label="Sortierung"><option value="list">LISTE</option><option value="name">NAME</option><option value="new">NEUESTE</option><option value="len">LÄNGE</option></select><button class="key ghost" id="koNames" title="Namen aus den Metadaten der Slots lesen">NAMEN LADEN</button><button class="key ghost" id="koAll">ALLE MARKIEREN</button></div>
               <div class="ko-list lib-dev" id="koSlots"></div>
               <div class="ko-list lib-lab" id="koSrc"></div>
-              <div class="lib-add lib-lab"><button class="key sm" id="homeImport">+ DATEIEN</button><button class="key sm" id="homeKit">+ STARTER-KIT</button><span class="txt">oder Audiodateien hierher ziehen</span></div>
+              <div class="lib-add lib-lab"><button class="key sm" id="homeImport">+ DATEIEN</button><button class="key sm" id="homeKit">+ STARTER-KIT</button><button class="key sm" id="homeDir" title="Ganzen Ordner vom PC importieren – Unterordner wie Kicks/ oder Perc/ legen die Kategorie fest">+ PC-ORDNER</button><span class="txt">oder Audiodateien hierher ziehen</span></div>
             </div>
           </div>
           <div class="lib-target" id="libTarget">
-            <div class="lt-row"><span class="lt-l">ZIEL</span><div class="pseg ko-banks" id="koTargetBank"></div></div>
+            <div class="lt-row"><span class="lt-l">ZIEL</span><button class="tg on" id="koAutoT" title="Jedes Sample in freie Slots seiner Kategorie"><span class="led"></span>NACH KATEGORIE</button><div class="pseg ko-banks" id="koTargetBank"></div></div>
             <div class="lt-row"><label class="ko-start">AB SLOT <input type="number" id="koStart" min="1" max="999" value="700" inputmode="numeric"></label>
               <button class="tg on" id="koSkip"><span class="led"></span>BELEGTE ÜBERSPRINGEN</button></div>
             <p class="txt" id="koPlan"></p>
@@ -450,6 +450,7 @@
 </div>
 
 <div class="drop" id="drop"><div>SAMPLES ABLEGEN<small>WAV · MP3 · OGG · FLAC · M4A</small></div></div>
+<input type="file" id="dirIn" webkitdirectory multiple hidden>
 <input type="file" id="fileIn" multiple accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff" hidden>
 
 <script type="module" src="/src/main.ts"></script>

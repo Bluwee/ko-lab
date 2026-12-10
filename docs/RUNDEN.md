@@ -660,7 +660,7 @@ Reihenfolge per Ziehen. Ein Sample kann in mehreren Ordnern liegen. Samples per 
 
 ---
 
-## Runde 11 · Kategorien in der KO-LAB-Bibliothek (Vorsortieren wie am K.O. II) · Status: offen
+## Runde 11 · Kategorien in der KO-LAB-Bibliothek (Vorsortieren wie am K.O. II) · Status: v2.10, Simulator grün (`npm run test:r11`, Matrix 24/24) · **Abnahme offen**
 
 > Nummerierung: Die Aufräum-/PC-Ordner-Runde ist jetzt **Runde 12** (Verweise auf „Runde 11“ innerhalb von Runde 10 meinen sie).
 > Baut auf Runde 10 auf (`Sample.category`, Slot-Plan, Persistenz, `KATEGORIE ▾`).
@@ -732,6 +732,13 @@ Import von 20 Dateien mit gemischten Namen + einem Verzeichnis `Perc/` → Kateg
 UNSORTIERT · Reiter PERC zeigt nur Percs, Suchfeld filtert innerhalb · Ziehen auf Reiter KICK ändert die Kategorie ·
 Laden aus gemischter Auswahl verteilt auf die richtigen Slot-Bereiche (`__SIM.log`) · eigener Slot-Plan mit VOX → Reiter VOX
 erscheint in beiden Ansichten · Neuladen → Kategorien bleiben · Screenshot-Matrix grün.
+
+### Umsetzung (v2.10) · Abweichungen
+
+- Nach dem Import nur die Statuszeile (`24 IMPORTIERT · 10 PERC · …`), keine eigene Taste `UNSORTIERTE ANSEHEN` (Reiter UNSORTIERT erscheint automatisch).
+- Vorhören per Leertaste im Reiter UNSORTIERT nicht eigens gebaut (Antippen/Display wie bisher).
+- „Kein Platz“: Rückfrage `IN USER 1 LADEN` · `ABBRECHEN`, Slot-Plan-Hinweis im Text statt eigener Taste.
+- Eine gemeinsame Reiter-Auswahl für beide Ansichten (statt je Ansicht gemerkt); UNSORTIERT gilt nur in KO-LAB.
 
 ### Abnahme (mit dem Bruder)
 

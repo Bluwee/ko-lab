@@ -19,7 +19,7 @@ import { $ } from './dom';
 import { HOME } from './home';
 import { PLANUI } from './slotPlanUI';
 
-export const APP_VERSION = '2.9';
+export const APP_VERSION = '2.10';
 
 export const SHELL = {
   sys: null as unknown as Sheet,
