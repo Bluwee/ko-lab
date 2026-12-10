@@ -381,7 +381,7 @@ export const KO2 = {
    * Verwaiste Dateien unter /sounds: fid außerhalb 1–999, ohne Namen oder ohne lesbare Metadaten.
    * Nur Node 1000 (Samples), Projekte werden nie gelesen.
    */
-  async findOrphans(): Promise<{ fid: number; size: number; name: string; why: string }[] | null> {
+  async findOrphans(): Promise<{ found: { fid: number; size: number; name: string; why: string }[]; checked: number; bytes: number } | null> {
     return this.run('VERWAISTE DATEIEN SUCHEN', async c => {
       const nodes = (await c.listSoundNodes()).filter(n => n.id !== 1000);
       const out: { fid: number; size: number; name: string; why: string }[] = [];
@@ -391,7 +391,7 @@ export const KO2 = {
         const why = n.id < 1 || n.id > 999 ? 'FID AUSSERHALB 1–999' : !n.name.trim() ? 'OHNE NAMEN' : !(await c.nodeMeta(n.id)) ? 'OHNE METADATEN' : '';
         if (why) out.push({ fid: n.id, size: n.size, name: n.name, why });
       }
-      return out;
+      return { found: out, checked: nodes.length, bytes: nodes.reduce((a, n) => a + n.size, 0) };
     });
   },
   async deleteOrphans(fids: number[]): Promise<number> {

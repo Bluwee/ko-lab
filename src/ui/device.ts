@@ -159,14 +159,21 @@ export const DEVICEUI = {
   },
   /** ⚙ VERWAISTE DATEIEN SUCHEN: anzeigen, nach Rückfrage löschen (gibt Speicher frei) */
   async orphans(): Promise<void> {
-    const list = await KO2.findOrphans();
-    if (!list) return;
-    if (!list.length) { status('KEINE VERWAISTEN DATEIEN GEFUNDEN', 'ok', 4000); return; }
+    // Ergebnis direkt neben dem Knopf – die Statuszeile ist hinter dem ⚙-Panel nicht zu sehen
+    const info = $('#koOrphInfo'), say = (t: string) => { info.textContent = t; };
+    if (KO2.state !== 'ready') { say(KO2.state === 'busy-op' ? 'K.O. II ist gerade beschäftigt – gleich nochmal.' : 'Erst den K.O. II verbinden, dann suchen.'); return; }
+    say('Suche läuft …');
+    const r = await KO2.findOrphans();
+    if (!r) { say('Suche fehlgeschlagen: ' + (KO2.lastError || KO2.msg())); return; }
+    const list = r.found;
+    if (!list.length) { say(`Keine verwaisten Dateien · ${r.checked} Einträge unter /sounds geprüft (${fmtBytes(r.bytes)}).`); return; }
+    say(`${list.length} verwaiste Datei${list.length > 1 ? 'en' : ''} gefunden – Löschen im Dialog bestätigen.`);
     const body = document.createElement('div');
     body.innerHTML = `<p class="txt">${list.length} Datei${list.length > 1 ? 'en' : ''} · ${fmtBytes(list.reduce((a, o) => a + o.size, 0))} unter /sounds ohne gültigen Sample-Eintrag. Projekte bleiben unberührt.</p>` +
       `<ul class="sum">${list.slice(0, 40).map(o => `<li>fid ${o.fid} · ${fmtBytes(o.size)} · ${esc(o.name || '—')} · ${o.why}</li>`).join('')}${list.length > 40 ? '<li>…</li>' : ''}</ul>`;
-    if (!(await modal({ title: 'VERWAISTE DATEIEN', body, ok: `${list.length} LÖSCHEN`, cancel: 'ABBRECHEN' }))) return;
+    if (!(await modal({ title: 'VERWAISTE DATEIEN', body, ok: `${list.length} LÖSCHEN`, cancel: 'ABBRECHEN' }))) { say('Nichts gelöscht.'); return; }
     const n = await KO2.deleteOrphans(list.map(o => o.fid));
+    say(`${n} von ${list.length} gelöscht · Speicher ist wieder frei.`);
     status(`${n} VERWAISTE DATEI${n === 1 ? '' : 'EN'} GELÖSCHT`, 'ok', 5000);
     this.sigDev = ''; bus.dirty = true;
   },
