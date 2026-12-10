@@ -45,7 +45,7 @@ export async function renderKey(smp: Sample, rate: number): Promise<string> {
 /** Geräte-Schlüssel: Render-Schlüssel + Name (ein umbenanntes Sample wird neu geschrieben) */
 export const slotHash = (key: string, smp: Sample): string => key + '|' + ko2Name(smp.name);
 
-export interface Ko2Render { pcm: Uint8Array; ch: 1 | 2; rate: number; key: string; cached: boolean }
+export interface Ko2Render { pcm: Uint8Array; ch: 1 | 2; rate: number; frames: number; key: string; cached: boolean }
 
 let index: Index | null = null;
 async function idx(): Promise<Index> {
@@ -53,20 +53,29 @@ async function idx(): Promise<Index> {
   return index;
 }
 
-export async function renderForKo2(smp: Sample, rate: number): Promise<Ko2Render> {
-  const key = await renderKey(smp, rate);
+/** mono = Stereo als Mono laden ((L+R)/2, halbe Größe). PCM und Metadaten werden hier gegeneinander geprüft. */
+export async function renderForKo2(smp: Sample, rate: number, mono = false): Promise<Ko2Render> {
+  const key = (await renderKey(smp, rate)) + (mono ? '|mono' : '');
   const ix = await idx();
   if (ix[key]) {
     try {
       const r = await DB.get<RenderRec>('renders', key);
-      if (r) { ix[key].at = Date.now(); void DB.put('kv', 'renderIndex', ix).catch(() => { /* ok */ }); return { pcm: new Uint8Array(r.pcm), ch: r.ch, rate: r.rate, key, cached: true }; }
+      if (r && r.rate === rate && (r.ch === 1 || r.ch === 2) && r.pcm.byteLength % (2 * r.ch) === 0) {
+        ix[key].at = Date.now(); void DB.put('kv', 'renderIndex', ix).catch(() => { /* ok */ });
+        return { pcm: new Uint8Array(r.pcm), ch: r.ch, rate: r.rate, frames: r.pcm.byteLength / (2 * r.ch), key, cached: true };
+      }
     } catch { /* neu rendern */ }
     delete ix[key];
   }
   const target: Sample = smp.settings.workshop.rate === rate ? smp
     : { ...smp, settings: { ...smp.settings, workshop: { ...smp.settings.workshop, rate } }, analysis: null };
   const r = await renderSample(target);
-  const pcm = toPcm16(r.channels), ch: 1 | 2 = r.ch === 2 ? 2 : 1;
+  let chans = r.channels;
+  if (mono && chans.length === 2) { const [L, Rr] = chans, m = new Float32Array(L.length); for (let i = 0; i < m.length; i++) m[i] = (L[i] + Rr[i]) * 0.5; chans = [m]; }
+  if (chans.length !== 1 && chans.length !== 2) throw new Error(`${chans.length} Kanäle – der K.O. II kann nur Mono oder Stereo`);
+  if (r.sampleRate !== rate) throw new Error(`Render hat ${r.sampleRate} Hz statt der Upload-Rate ${rate} Hz`);
+  const ch = chans.length as 1 | 2, frames = chans[0].length, pcm = toPcm16(chans);
+  if (pcm.length !== frames * ch * 2) throw new Error(`PCM ${pcm.length} Byte ≠ ${frames} Frames × ${ch} Kanäle × 2`);
   try {
     await DB.put('renders', key, { pcm: pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength), ch, rate: r.sampleRate } satisfies RenderRec);
     ix[key] = { bytes: pcm.length, at: Date.now() };
@@ -78,7 +87,7 @@ export async function renderForKo2(smp: Sample, rate: number): Promise<Ko2Render
     if (drop.length) await DB.batch('renders', drop.map(k => ({ key: k, del: true })));
     await DB.put('kv', 'renderIndex', ix);
   } catch { /* Cache ist optional */ }
-  return { pcm, ch, rate: r.sampleRate, key, cached: false };
+  return { pcm, ch, rate: r.sampleRate, frames, key, cached: false };
 }
 
 /** Gemessener Durchsatz (Bytes/s) für die Dauer-Schätzung – `kolab.ko2bps` (kolab.ko2rate ist die Upload-Samplerate) */

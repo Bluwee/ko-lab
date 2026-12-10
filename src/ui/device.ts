@@ -85,6 +85,7 @@ export const DEVICEUI = {
     $('#koDiag').addEventListener('toggle', () => { this.sigDiag = ''; bus.dirty = true; });
     $('#koDiagCopy').addEventListener('click', () => { void this.copyDiag(); });
     $('#koOrphans').addEventListener('click', () => { void this.orphans(); });
+    $('#koMono').addEventListener('click', () => KO2.setMono(!KO2.monoUpload));
     $('#koAudioOut').addEventListener('click', () => { void this.toggleAudioOut(); });
     void this.autoConnect();
     $('#koDelete').addEventListener('click', () => { void this.deleteSel(); });
@@ -266,6 +267,9 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     if (!plan.length) { status('ERST KO-LAB-SAMPLES MARKIEREN', 'err', 2500); return; }
     const repl = plan.filter(p => p.replaces);
     if (repl.length && !window.confirm(`${repl.length} belegte${repl.length > 1 ? '' : 'n'} Slot${repl.length > 1 ? 's' : ''} werden ERSETZT:\n\n${repl.slice(0, 12).map(p => `${p.slot}: ${p.replaces!.name}`).join('\n')}\n\nFortfahren?`)) return;
+    // Freier Speicher vs. Gesamtgröße (Schätzung) – vorher stoppen statt mitten im Lauf
+    const need = plan.reduce((a, p) => a + this.estBytes(p.smp.id) - (p.replaces ? p.replaces.bytes : 0), 0), free = KO2.capacityMb * MB - KO2.usedBytes();
+    if (need > free) { status(`PASST NICHT: BRAUCHT CA. ${fmtBytes(need)}, FREI ${fmtBytes(Math.max(0, free))} · STEREO ALS MONO ODER NIEDRIGERE UPLOAD-RATE WÄHLEN`, 'err', 9000); return; }
     if (!this.auto && plan.length < this.src.set.size) status(`NUR ${plan.length} VON ${this.src.set.size} PASSEN BIS SLOT 999`, 'err', 4000);
     await KO2.upload(plan);
     this.sigDev = ''; bus.dirty = true;
@@ -323,6 +327,7 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     ($('#koRename') as HTMLButtonElement).disabled = !can || this.dev.set.size !== 1;
     $('#koSkip').classList.toggle('on', this.skip);
     $('#koAutoT').classList.toggle('on', this.auto);
+    $('#koMono').classList.toggle('on', KO2.monoUpload);
     $('#koStart').classList.toggle('dim', this.auto);
     document.querySelectorAll('#koRate button').forEach(b => b.classList.toggle('on', Number((b as HTMLElement).dataset.v) === KO2.uploadRate));
     $('#koRateHint').textContent = KO2.uploadRate === 46875
@@ -375,7 +380,8 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
 
   estBytes(id: number): number {
     const s = STATE.samples.find(x => x.id === id); if (!s) return 0;
-    return Math.round(estimateExport(s).bytes * KO2.uploadRate / s.settings.workshop.rate);
+    const st = (s.analysis?.ch ?? s.buffer.numberOfChannels) === 2 && KO2.monoUpload ? 0.5 : 1;
+    return Math.round(estimateExport(s).bytes * st * KO2.uploadRate / s.settings.workshop.rate);
   },
 
   renderDev(): void {

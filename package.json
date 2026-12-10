@@ -13,7 +13,8 @@
     "shots": "node tools/shots.mjs",
     "test:r10": "node tools/r10test.mjs",
     "test:r11": "node tools/r11test.mjs",
-    "test:upload": "node tools/uptest.mjs"
+    "test:upload": "node tools/uptest.mjs",
+    "test:stereo": "node tools/sttest.mjs"
   },
   "dependencies": {
     "jszip": "^3.10.1"

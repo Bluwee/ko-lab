@@ -110,7 +110,7 @@ const rd16 = (p: number[], o: number) => (p[o] << 8) | p[o + 1];
 const rd32 = (p: number[], o: number) => ((p[o] << 24) | (p[o + 1] << 16) | (p[o + 2] << 8) | p[o + 3]) >>> 0;
 const utf8 = (s: string) => Array.from(new TextEncoder().encode(s));
 /** Gerätename: max. 20 ASCII-Zeichen */
-export const ko2Name = (s: string): string => s.normalize('NFKD').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'SAMPLE';
+export const ko2Name = (s: string): string => s.replace(/ß/g, 'ss').replace(/[ÄÖÜäöü]/g, c => ({ Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ä: 'ae', ö: 'oe', ü: 'ue' } as Record<string, string>)[c]).normalize('NFKD').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'SAMPLE';
 
 export function putPayloadBytes(chunkSize: number): number {
   const maxPacked = Math.max(0, chunkSize - 6), overhead = 8 + 2 + 1;
@@ -374,13 +374,22 @@ export class Ko2Client {
       const meta = { samplerate: o.samplerate ?? KO2_NATIVE_RATE, channels: o.channels, format: 's16', name };
       for (let k = 0; ; k++) {
         try { await this.setMeta(fid, meta); break; }
-        catch (e) { if (!(e instanceof Ko2RejectError) || k >= 5) throw e; await new Promise(r => setTimeout(r, 150 * (k + 1))); await this.fileInit(true); }
+        catch (e) {
+          if (!(e instanceof Ko2RejectError)) throw e;
+          if (k >= 5) {
+            // Daten ohne passende Metadaten spielen falsch (Stereo als Mono = halbe Geschwindigkeit) → Slot wieder entfernen
+            try { await this.fileInit(true); await this.request([0x06, ...u16(fid)], 10000); } catch { /* bleibt ggf. als Waise */ }
+            throw new Ko2RejectError(e.status, `Metadaten abgelehnt (${o.channels === 2 ? 'Stereo' : 'Mono'}, ${meta.samplerate} Hz): ${e.reason || 'ohne Text'} – Slot wieder gelöscht`);
+          }
+          await new Promise(r => setTimeout(r, 150 * (k + 1))); await this.fileInit(true);
+        }
       }
       const entry = (await this.listNodes(SOUNDS_NODE)).find(n => n.id === fid);
       if (!entry) throw new Ko2Error(`Slot ${slot} fehlt nach dem Upload in der Liste des K.O. II`);
       if (entry.size !== pcm.length) throw new Ko2Error(`Slot ${slot}: ${entry.size} statt ${pcm.length} Byte auf dem K.O. II`);
       const m = await this.getMeta(fid);
       if (m.name !== name) throw new Ko2Error(`Slot ${slot}: Name „${String(m.name ?? '')}“ statt „${name}“`);
+      if (Number(m.channels ?? 1) !== o.channels) throw new Ko2Error(`Slot ${slot}: K.O. II meldet ${String(m.channels ?? 1)} Kanal/Kanäle statt ${o.channels}`);
     });
   }
 

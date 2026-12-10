@@ -5,6 +5,7 @@
 // Streng wie das Gerät: Anfrage während eine Antwort aussteht → overlap + Fehler · PUT ohne vorheriges FILE INIT bzw. mit
 // parent ≠ 1000 → Daten belegen Speicher, aber Datei ohne Slot-Eintrag (fid ab 1100, ohne Namen) · commitMs = Slot erst so
 // lange nach EOF sichtbar (META davor → invalid id) · __SIM.orphan(n) = n verwaiste Dateien anlegen · __SIM.orphans = Zähler
+// rejectStereoMeta = META mit channels 2 ablehnen · metaMismatch = Metadaten passten nicht zur Datenlänge
 // silent = Ein-/Ausstecken ohne statechange · bootMs = Gerät ignoriert SysEx so lange nach plug() · __SIM.foreign(n) = n Antworten auf fremde Anfragen (Sample-Tool)
 (() => {
   const p7 = raw => { const o = []; for (let i = 0; i < raw.length; i += 7) { let f = 0; const l = []; for (let b = 0; b < 7 && i + b < raw.length; b++) { if (raw[i + b] & 0x80) f |= 1 << b; l.push(raw[i + b] & 0x7f); } o.push(f, ...l); } return o; };
@@ -45,7 +46,9 @@
       else if (sub === 0x04) { const page = be16(p, 1), node = be16(p, 3); out = w16(page);
         if (node === 1000) { const all = [...SIM.slots.entries()].sort((a, b) => a[0] - b[0]); const per = 20; for (const [n, s] of all.slice(page * per, page * per + per)) out.push(...w16(n), 0x05, ...w32(s.data.length), ...str(s.name), 0); if (out.length === 2) out = []; } }
       else if (sub === 0x07 && p[1] === 0x02) { const fid = be16(p, 2), page = be16(p, 4), s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); } else { const j = str(JSON.stringify(s.meta)); out = page === 0 ? [...w16(0), ...j, 0] : []; } }
-      else if (sub === 0x07 && p[1] === 0x01) { const fid = be16(p, 2), z = p.indexOf(0, 4); const m = JSON.parse(new TextDecoder().decode(new Uint8Array(p.slice(4, z)))); const s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); } else Object.assign(s.meta, m); }
+      else if (sub === 0x07 && p[1] === 0x01) { const fid = be16(p, 2), z = p.indexOf(0, 4); const m = JSON.parse(new TextDecoder().decode(new Uint8Array(p.slice(4, z)))); const s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); }
+        else if (SIM.rejectStereoMeta && m.channels === 2) { st = 1; out = str('invalid channels'); }
+        else { if (m.channels && s.data.length % (2 * m.channels)) SIM.metaMismatch = true; Object.assign(s.meta, m); } }
       else if (sub === 0x02 && p[1] === 0x00) { const flags = p[2], fid = be16(p, 3), parent = be16(p, 5), size = be32(p, 7); if (flags !== 5) { st = 1; out = str('can only create files'); } else { SIM.put = { fid, size, buf: [], ok: SIM.inited && parent === 1000, name: new TextDecoder().decode(new Uint8Array(p.slice(11, p.indexOf(0, 11)))) }; out = w16(fid); } }
       else if (sub === 0x02 && p[1] === 0x01) { const page = be16(p, 2), data = p.slice(4); if (!SIM.put) { st = 1; out = str('no file'); } else if (!data.length) { const P = SIM.put; SIM.inited = false;
           if (!P.ok) { SIM.log.push(['orphan', orphanFile(P.buf.length)]); }

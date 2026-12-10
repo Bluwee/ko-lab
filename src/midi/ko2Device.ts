@@ -405,16 +405,21 @@ export const KO2 = {
   },
 
   /** Upload-Protokoll für die Diagnose (je Sample: Slot, Bytes, Ergebnis, Dauer; max. 100) */
-  uploadLog: [] as { t: string; slot: number; bytes: number; ok: boolean; ms: number; put?: string; err?: string }[],
+  uploadLog: [] as { t: string; slot: number; bytes: number; ch?: number; rate?: number; ok: boolean; ms: number; put?: string; err?: string; code?: number }[],
+  /** STEREO ALS MONO LADEN (halbe Größe) – `kolab.ko2mono` */
+  monoUpload: (() => { try { return localStorage.getItem('kolab.ko2mono') === '1'; } catch { return false; } })(),
+  setMono(on: boolean): void { this.monoUpload = on; try { localStorage.setItem('kolab.ko2mono', on ? '1' : '0'); } catch { /* ok */ } bus.dirty = true; },
 
   /** Ein Sample in einen Slot (innerhalb von run): Render-Cache → PUT → Geräte-Karte → Durchsatz messen */
   async uploadOne(c: Ko2Client, smp: Sample, slot: number, folderId: string | null, i: number, n: number): Promise<void> {
     this.progress = { label: `RENDER ${i + 1}/${n} · ${smp.name}`, frac: i / n }; bus.dirty = true;
-    const r = await renderForKo2(smp, this.uploadRate);
+    const r = await renderForKo2(smp, this.uploadRate, this.monoUpload);
+    // Metadaten müssen exakt zum PCM passen (Kanäle, Rate, Länge) – sonst gar nicht erst senden
+    if (r.rate !== this.uploadRate || r.pcm.length !== r.frames * r.ch * 2) throw new Error(`${smp.name}: PCM passt nicht zu den Metadaten (${r.pcm.length} Byte, ${r.frames} Frames, ${r.ch} Kanäle, ${r.rate} Hz)`);
     const t0 = performance.now();
-    const log = (ok: boolean, err?: string) => {
-      this.uploadLog.push({ t: new Date().toISOString().slice(11, 23), slot, bytes: r.pcm.length, ok, ms: Math.round(performance.now() - t0),
-        put: c.lastPutAnswer.map(b => b.toString(16).padStart(2, '0')).join(' '), ...(err ? { err } : {}) });
+    const log = (ok: boolean, err?: string, code?: number) => {
+      this.uploadLog.push({ t: new Date().toISOString().slice(11, 23), slot, bytes: r.pcm.length, ch: r.ch, rate: r.rate, ok, ms: Math.round(performance.now() - t0),
+        put: c.lastPutAnswer.map(b => b.toString(16).padStart(2, '0')).join(' '), ...(err ? { err } : {}), ...(code != null ? { code } : {}) });
       if (this.uploadLog.length > 100) this.uploadLog.shift();
     };
     try {
@@ -422,7 +427,7 @@ export const KO2 = {
         name: smp.name, channels: r.ch, samplerate: r.rate, // echte Rate des Renders
         onProgress: f => { this.progress = { label: `SLOT ${slot} · ${smp.name}`, frac: (i + f) / n }; bus.dirty = true; },
       });
-    } catch (e) { log(false, e instanceof Error ? e.message : String(e)); throw e; }
+    } catch (e) { log(false, e instanceof Error ? e.message : String(e), (e as { status?: number }).status); throw e; }
     log(true);
     THROUGHPUT.measure(r.pcm.length, performance.now() - t0);
     this.names.set(slot, ko2Name(smp.name));
