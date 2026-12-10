@@ -96,6 +96,7 @@ await rows.nth(0).click(); await rows.nth(1).click();
 await rows.nth(0).click({ button: 'right' });
 await page.locator('.menu-i', { hasText: 'KATEGORIE' }).click();
 await page.locator('.menu-i', { hasText: /^KICK/ }).click();
+await frame(); await page.locator('#koFilter button', { hasText: 'ALLE' }).click();   // KATEGORIE öffnet den Ziel-Reiter
 await frame();
 await ev(async () => {
   const { STATE } = await import('/src/state/store.ts');

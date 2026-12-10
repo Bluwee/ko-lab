@@ -360,28 +360,70 @@ export const KO2 = {
    * überträgt es und trägt den Slot in die Geräte-Karte ein (folderId = Ordner, aus dem geladen wurde).
    */
   async upload(plan: UploadPlanItem[], folderId: string | null = null): Promise<number> {
-    let done = 0;
+    const ok: number[] = [];
+    let err = '';
     await DEVMAP.ensure();
     await this.run('ÜBERTRAGUNG', async c => {
-      for (let i = 0; i < plan.length; i++) {
-        await this.uploadOne(c, plan[i].smp, plan[i].slot, folderId, i, plan.length);
-        done++;
+      try {
+        for (let i = 0; i < plan.length; i++) {
+          await this.uploadOne(c, plan[i].smp, plan[i].slot, folderId, i, plan.length);
+          ok.push(plan[i].slot);
+        }
+      } catch (e) { err = e instanceof Error ? e.message : String(e); if (e instanceof Ko2DebugFrameError) throw e; }
+      finally { try { this.applyList(await c.listSounds()); } catch { /* Anzeige bleibt, Fehler steht im Protokoll */ } }   // Anzeige = was wirklich auf dem K.O. II liegt
+    });
+    if (err) status(`ÜBERTRAGUNG GESTOPPT BEI SLOT ${plan[ok.length]?.slot ?? '?'} · ${err} · FERTIG: ${ok.length ? ok.join(', ') : 'KEINER'}`, 'err', 15000);
+    else if (ok.length) status(`${ok.length} SAMPLE${ok.length > 1 ? 'S' : ''} AUF DEN K.O. II ÜBERTRAGEN UND GEPRÜFT`, 'ok', 6000);
+    return ok.length;
+  },
+
+  /**
+   * Verwaiste Dateien unter /sounds: fid außerhalb 1–999, ohne Namen oder ohne lesbare Metadaten.
+   * Nur Node 1000 (Samples), Projekte werden nie gelesen.
+   */
+  async findOrphans(): Promise<{ fid: number; size: number; name: string; why: string }[] | null> {
+    return this.run('VERWAISTE DATEIEN SUCHEN', async c => {
+      const nodes = (await c.listSoundNodes()).filter(n => n.id !== 1000);
+      const out: { fid: number; size: number; name: string; why: string }[] = [];
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        this.progress = { label: `PRÜFE ${i + 1}/${nodes.length}`, frac: i / nodes.length }; bus.dirty = true;
+        const why = n.id < 1 || n.id > 999 ? 'FID AUSSERHALB 1–999' : !n.name.trim() ? 'OHNE NAMEN' : !(await c.nodeMeta(n.id)) ? 'OHNE METADATEN' : '';
+        if (why) out.push({ fid: n.id, size: n.size, name: n.name, why });
       }
+      return out;
+    });
+  },
+  async deleteOrphans(fids: number[]): Promise<number> {
+    let n = 0;
+    await this.run('AUFRÄUMEN', async c => {
+      for (const fid of fids) { this.progress = { label: `LÖSCHE fid ${fid}`, frac: n / fids.length }; bus.dirty = true; await c.deleteSoundNode(fid); DEVMAP.drop(fid); n++; }
+      DEVMAP.save();
       this.applyList(await c.listSounds());
     });
-    if (done) status(`${done} SAMPLE${done > 1 ? 'S' : ''} AUF DEN K.O. II ÜBERTRAGEN`, 'ok', 6000);
-    return done;
+    return n;
   },
+
+  /** Upload-Protokoll für die Diagnose (je Sample: Slot, Bytes, Ergebnis, Dauer; max. 100) */
+  uploadLog: [] as { t: string; slot: number; bytes: number; ok: boolean; ms: number; put?: string; err?: string }[],
 
   /** Ein Sample in einen Slot (innerhalb von run): Render-Cache → PUT → Geräte-Karte → Durchsatz messen */
   async uploadOne(c: Ko2Client, smp: Sample, slot: number, folderId: string | null, i: number, n: number): Promise<void> {
     this.progress = { label: `RENDER ${i + 1}/${n} · ${smp.name}`, frac: i / n }; bus.dirty = true;
     const r = await renderForKo2(smp, this.uploadRate);
     const t0 = performance.now();
-    await c.uploadSound(slot, r.pcm, {
-      name: smp.name, channels: r.ch, samplerate: r.rate, // echte Rate des Renders
-      onProgress: f => { this.progress = { label: `SLOT ${slot} · ${smp.name}`, frac: (i + f) / n }; bus.dirty = true; },
-    });
+    const log = (ok: boolean, err?: string) => {
+      this.uploadLog.push({ t: new Date().toISOString().slice(11, 23), slot, bytes: r.pcm.length, ok, ms: Math.round(performance.now() - t0),
+        put: c.lastPutAnswer.map(b => b.toString(16).padStart(2, '0')).join(' '), ...(err ? { err } : {}) });
+      if (this.uploadLog.length > 100) this.uploadLog.shift();
+    };
+    try {
+      await c.uploadSound(slot, r.pcm, {
+        name: smp.name, channels: r.ch, samplerate: r.rate, // echte Rate des Renders
+        onProgress: f => { this.progress = { label: `SLOT ${slot} · ${smp.name}`, frac: (i + f) / n }; bus.dirty = true; },
+      });
+    } catch (e) { log(false, e instanceof Error ? e.message : String(e)); throw e; }
+    log(true);
     THROUGHPUT.measure(r.pcm.length, performance.now() - t0);
     this.names.set(slot, ko2Name(smp.name));
     this.waves.delete(slot);

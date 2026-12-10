@@ -2,6 +2,9 @@
 // Dev-Hook: `npm run dev` → http://localhost:5173/?ko2sim (nur DEV, nie im Production-Build).
 // Konfiguration per window.__SIMCFG oder URL: ?ko2sim&outName=MIDIOUT2%20(EP-133)&busy=1&noGreet=1&noFile=1
 // Laufzeit-Flags am window.__SIM: busy, noGreet, noFile, wedgeOnDelete · __SIM.unplug() / __SIM.plug() = Kabel ab/an
+// Streng wie das Gerät: Anfrage während eine Antwort aussteht → overlap + Fehler · PUT ohne vorheriges FILE INIT bzw. mit
+// parent ≠ 1000 → Daten belegen Speicher, aber Datei ohne Slot-Eintrag (fid ab 1100, ohne Namen) · commitMs = Slot erst so
+// lange nach EOF sichtbar (META davor → invalid id) · __SIM.orphan(n) = n verwaiste Dateien anlegen · __SIM.orphans = Zähler
 // silent = Ein-/Ausstecken ohne statechange · bootMs = Gerät ignoriert SysEx so lange nach plug() · __SIM.foreign(n) = n Antworten auf fremde Anfragen (Sample-Tool)
 (() => {
   const p7 = raw => { const o = []; for (let i = 0; i < raw.length; i += 7) { let f = 0; const l = []; for (let b = 0; b < 7 && i + b < raw.length; b++) { if (raw[i + b] & 0x80) f |= 1 << b; l.push(raw[i + b] & 0x7f); } o.push(f, ...l); } return o; };
@@ -10,7 +13,9 @@
   const w16 = v => [(v >> 8) & 255, v & 255], w32 = v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
   const str = s => Array.from(new TextEncoder().encode(s));
   const url = Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => ['inName', 'outName', 'mf', 'busy', 'noGreet', 'noFile', 'os'].includes(k)).map(([k, v]) => [k, /^(busy|noGreet|noFile)$/.test(k) ? v !== '0' : v]));
-  const SIM = window.__SIM = { ...(window.__SIMCFG || {}), ...url, slots: new Map(), log: [], sessions: 0, wedgeOnDelete: 0, put: null, get: null, active: 0 };
+  const SIM = window.__SIM = { ...(window.__SIMCFG || {}), ...url, slots: new Map(), log: [], sessions: 0, wedgeOnDelete: 0, put: null, get: null, active: 0, pending: 0, inited: false, orphans: 0, commitMs: 0 };
+  const orphanFile = bytes => { const fid = 1100 + SIM.orphans++; SIM.slots.set(fid, { name: '', data: new Uint8Array(bytes), meta: {} }); return fid; };
+  SIM.orphan = (n = 1) => { for (let i = 0; i < n; i++) orphanFile(30000); };
   // Werks-Samples
   for (const [n, name, bytes] of [[1, 'kick 909', 42000], [2, 'kick dusty', 38000], [101, 'snare tight', 52000], [201, 'hh closed', 9000], [501, 'rhodes c', 412000], [701, 'my rec', 190000]])
     SIM.slots.set(n, { name: `${String(n).padStart(3, '0')}.pcm`, data: new Uint8Array(bytes), meta: { name, channels: 1, samplerate: 46875, format: 's16' } });
@@ -27,21 +32,24 @@
     if (cmd === 0x01) {                          // GREET: Status + packed7-Text key:value;…
       if (SIM.noGreet) return;
       const t = `chip_id:0x5A17;mode:normal;os_version:${SIM.os || '2.5.1'};product:EP-133;serial:TE0123456789;sku:TE032AS001;sw_version:${SIM.os || '2.5.1'}`;
-      return send([0xF0, 0, 0x20, 0x76, 0x33, 0x40, 0x20 | hi, lo, cmd, 0, ...p7(str(t)), 0xF7]);
+      SIM.pending++; return send([0xF0, 0, 0x20, 0x76, 0x33, 0x40, 0x20 | hi, lo, cmd, 0, ...p7(str(t)), 0xF7]);
     }
     if (SIM.noFile) return;
     SIM.active++;
-    if (SIM.active > 1) SIM.overlap = true;
+    if (SIM.active > 1 || SIM.pending > 0) { SIM.overlap = true; SIM.active--; SIM.pending++; return send([0xF0, 0, 0x20, 0x76, 0x33, 0x40, 0x20 | hi, lo, cmd, 1, ...p7(str('busy')), 0xF7]); }
+    SIM.pending++;
     let st = 0, out = [];
     const sub = p[0];
     try {
-      if (sub === 0x01) { out = [0, ...w32(512)]; }
+      if (sub === 0x01) { SIM.inited = true; out = [0, ...w32(512)]; }
       else if (sub === 0x04) { const page = be16(p, 1), node = be16(p, 3); out = w16(page);
         if (node === 1000) { const all = [...SIM.slots.entries()].sort((a, b) => a[0] - b[0]); const per = 20; for (const [n, s] of all.slice(page * per, page * per + per)) out.push(...w16(n), 0x05, ...w32(s.data.length), ...str(s.name), 0); if (out.length === 2) out = []; } }
       else if (sub === 0x07 && p[1] === 0x02) { const fid = be16(p, 2), page = be16(p, 4), s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); } else { const j = str(JSON.stringify(s.meta)); out = page === 0 ? [...w16(0), ...j, 0] : []; } }
       else if (sub === 0x07 && p[1] === 0x01) { const fid = be16(p, 2), z = p.indexOf(0, 4); const m = JSON.parse(new TextDecoder().decode(new Uint8Array(p.slice(4, z)))); const s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); } else Object.assign(s.meta, m); }
-      else if (sub === 0x02 && p[1] === 0x00) { const flags = p[2], fid = be16(p, 3), parent = be16(p, 5), size = be32(p, 7); if (flags !== 5) { st = 1; out = str('can only create files'); } else { SIM.put = { fid, size, buf: [], name: new TextDecoder().decode(new Uint8Array(p.slice(11, p.indexOf(0, 11)))) }; out = w16(fid); } }
-      else if (sub === 0x02 && p[1] === 0x01) { const page = be16(p, 2), data = p.slice(4); if (!SIM.put) { st = 1; out = str('no file'); } else if (!data.length) { const P = SIM.put; SIM.slots.set(P.fid, { name: P.name, data: new Uint8Array(P.buf), meta: {} }); SIM.log.push(['put', P.fid, P.buf.length, P.size]); SIM.put = null; } else SIM.put.buf.push(...data); out = w16(page); }
+      else if (sub === 0x02 && p[1] === 0x00) { const flags = p[2], fid = be16(p, 3), parent = be16(p, 5), size = be32(p, 7); if (flags !== 5) { st = 1; out = str('can only create files'); } else { SIM.put = { fid, size, buf: [], ok: SIM.inited && parent === 1000, name: new TextDecoder().decode(new Uint8Array(p.slice(11, p.indexOf(0, 11)))) }; out = w16(fid); } }
+      else if (sub === 0x02 && p[1] === 0x01) { const page = be16(p, 2), data = p.slice(4); if (!SIM.put) { st = 1; out = str('no file'); } else if (!data.length) { const P = SIM.put; SIM.inited = false;
+          if (!P.ok) { SIM.log.push(['orphan', orphanFile(P.buf.length)]); }
+          else { const e = { name: P.name, data: new Uint8Array(P.buf), meta: {} }; if (SIM.commitMs) { SIM.slots.delete(P.fid); setTimeout(() => SIM.slots.set(P.fid, e), SIM.commitMs); } else SIM.slots.set(P.fid, e); } SIM.log.push(['put', P.fid, P.buf.length, P.size]); SIM.put = null; } else SIM.put.buf.push(...data); out = w16(page); }
       else if (sub === 0x03 && p[1] === 0x00) { const fid = be16(p, 2), s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); } else { SIM.get = s; out = [...w16(fid), 0, ...w32(s.data.length), ...str(s.name), 0]; } }
       else if (sub === 0x03 && p[1] === 0x01) { const page = be16(p, 2), s = SIM.get; const chunk = Array.from(s.data.slice(page * 324, page * 324 + 324)); if (page * 324 >= s.data.length) SIM.readPastEof = true; out = [...w16(page), ...chunk]; }
       else if (sub === 0x06) { const fid = be16(p, 1); if (p.length !== 3) { st = 1; out = str('failed to delete'); } else if (SIM.wedgeOnDelete) { SIM.active--; return send([0xF0, 0, 0x20, 0x76, 0x33, 0x33, ...str('main[331]: err lfs 6327'), 0xF7]); } else { SIM.slots.delete(fid); SIM.log.push(['del', fid]); } }
@@ -51,7 +59,7 @@
     const f = [0xF0, 0, 0x20, 0x76, 0x33, 0x40, 0x20 | hi, lo, cmd, st, ...p7(out), 0xF7];
     send(f);
   }
-  function send(f) { setTimeout(() => listener && listener({ data: new Uint8Array(f) }), 2); }
+  function send(f) { setTimeout(() => { if (f[5] === 0x40) SIM.pending = Math.max(0, SIM.pending - 1); listener && listener({ data: new Uint8Array(f) }); }, 2); }
   SIM.connected = true; SIM.opens = 0;
   const fire = port => { if (!SIM.silent && access.onstatechange) access.onstatechange({ port }); };
   // Windows-MIDI ist exklusiv: SIM.busy → open() wirft InvalidAccessError

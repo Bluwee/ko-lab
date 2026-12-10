@@ -308,7 +308,9 @@ export class Ko2Client {
     const cs = await this.fileInit(true);
     const per = putPayloadBytes(cs);
     const open = await this.request([0x02, 0x00, flags, ...u16(fid), ...u16(parent), ...u32(data.length), ...utf8(nodeName), 0], 15000);
-    if (open.length >= 2 && rd16(open, 0) !== fid) throw new Ko2Error(`Gerät meldet Slot ${rd16(open, 0)} statt ${fid}`);
+    this.lastPutAnswer = open.slice(0, 8);
+    if (open.length < 2) throw new Ko2Error(`PUT ohne Slot-Bestätigung (Antwort ${open.length} Byte) – Slot ${fid}`);
+    if (rd16(open, 0) !== fid) throw new Ko2Error(`K.O. II meldet Slot ${rd16(open, 0)} statt ${fid}`);
     let page = 0;
     for (let off = 0; off < data.length; off += per, page++) {
       const chunk = data.subarray(off, Math.min(data.length, off + per));
@@ -356,12 +358,47 @@ export class Ko2Client {
     return this.exclusive(async () => { await this.fileInit(true); await this.setMeta(checkSlot(slot), meta); });
   }
 
-  /** Sample hochladen (ersetzt einen belegten Slot!) – PCM: 16 Bit, Little-Endian, interleaved */
+  /** Antwort-Bytes des letzten PUT-Öffnens (Upload-Protokoll) */
+  lastPutAnswer: number[] = [];
+
+  /**
+   * Sample hochladen (ersetzt einen belegten Slot!) – PCM: 16 Bit, Little-Endian, interleaved.
+   * Strikt: INIT → PUT → Seiten → EOF → INIT → META → Bestätigung. META wird wiederholt, solange der K.O. II den Slot
+   * nach dem EOF noch nicht kennt; danach muss der Slot im LIST mit genau dieser Größe stehen und den Namen tragen.
+   * Erst dann gibt die Warteschlange den nächsten Zugriff frei. Scheitert die Bestätigung → Fehler (Upload stoppt).
+   */
   uploadSound(slot: number, pcm: Uint8Array, o: { name: string; channels: 1 | 2; samplerate?: number; onProgress?: (f: number) => void }): Promise<void> {
     return this.exclusive(async () => {
-      const fid = checkSlot(slot);
+      const fid = checkSlot(slot), name = ko2Name(o.name);
       await this.writeFile(fid, pcm, SOUNDS_NODE, `${String(slot).padStart(3, '0')}.pcm`, SOUND_CREATE_FLAGS, o.onProgress);
-      await this.setMeta(fid, { samplerate: o.samplerate ?? KO2_NATIVE_RATE, channels: o.channels, format: 's16', name: ko2Name(o.name) });
+      const meta = { samplerate: o.samplerate ?? KO2_NATIVE_RATE, channels: o.channels, format: 's16', name };
+      for (let k = 0; ; k++) {
+        try { await this.setMeta(fid, meta); break; }
+        catch (e) { if (!(e instanceof Ko2RejectError) || k >= 5) throw e; await new Promise(r => setTimeout(r, 150 * (k + 1))); await this.fileInit(true); }
+      }
+      const entry = (await this.listNodes(SOUNDS_NODE)).find(n => n.id === fid);
+      if (!entry) throw new Ko2Error(`Slot ${slot} fehlt nach dem Upload in der Liste des K.O. II`);
+      if (entry.size !== pcm.length) throw new Ko2Error(`Slot ${slot}: ${entry.size} statt ${pcm.length} Byte auf dem K.O. II`);
+      const m = await this.getMeta(fid);
+      if (m.name !== name) throw new Ko2Error(`Slot ${slot}: Name „${String(m.name ?? '')}“ statt „${name}“`);
+    });
+  }
+
+  /** Alle Einträge unter /sounds (Node 1000) ungefiltert – für die Suche nach verwaisten Dateien */
+  listSoundNodes(): Promise<{ id: number; flags: number; size: number; name: string }[]> {
+    return this.exclusive(async () => { await this.fileInit(true); return this.listNodes(SOUNDS_NODE); });
+  }
+  /** Metadaten beliebiger Einträge unter /sounds (null = keine/ungültig) */
+  nodeMeta(fid: number): Promise<Ko2SampleMeta | null> {
+    return this.exclusive(async () => { await this.fileInit(true); try { const m = await this.getMeta(fid); return Object.keys(m).length ? m : null; } catch { return null; } });
+  }
+  /** Eintrag unter /sounds löschen – nur, wenn er dort frisch gelistet ist (nie den Ordner selbst, nie Projekte ≥ 2000) */
+  deleteSoundNode(fid: number): Promise<void> {
+    return this.exclusive(async () => {
+      if (fid === SOUNDS_NODE || fid < 1 || fid >= 2000) throw new Ko2Error(`fid ${fid} ist kein Sample`);
+      await this.fileInit(true);
+      if (!(await this.listNodes(SOUNDS_NODE)).some(n => n.id === fid)) throw new Ko2Error(`fid ${fid} liegt nicht unter /sounds`);
+      await this.request([0x06, ...u16(fid)], 10000);
     });
   }
 

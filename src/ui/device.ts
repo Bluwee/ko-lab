@@ -84,6 +84,7 @@ export const DEVICEUI = {
     $('#koUpload').addEventListener('click', () => { void this.upload(); });
     $('#koDiag').addEventListener('toggle', () => { this.sigDiag = ''; bus.dirty = true; });
     $('#koDiagCopy').addEventListener('click', () => { void this.copyDiag(); });
+    $('#koOrphans').addEventListener('click', () => { void this.orphans(); });
     $('#koAudioOut').addEventListener('click', () => { void this.toggleAudioOut(); });
     void this.autoConnect();
     $('#koDelete').addEventListener('click', () => { void this.deleteSel(); });
@@ -150,11 +151,26 @@ export const DEVICEUI = {
         busyWhy: KO2.state === 'busy' ? KO2.busyWhy : undefined,
         foreign: KO2.client ? { count: KO2.client.foreign.count, last: KO2.client.foreign.last ? new Date(KO2.client.foreign.last).toISOString().slice(11, 23) : '' } : null,
         history: KO2.history.map(h => new Date(h.t).toISOString().slice(11, 23) + ' ' + h.ev),
+        uploads: KO2.uploadLog,
         frames: KO2.frames.map(f => ({ t: new Date(f.t).toISOString().slice(11, 23), dir: f.dir, len: f.len, hex: f.hex })),
       },
       midiEvents: MIDI.events.map(e => new Date(e.t).toISOString().slice(11, 23) + ' ' + e.ev),
     };
   },
+  /** ⚙ VERWAISTE DATEIEN SUCHEN: anzeigen, nach Rückfrage löschen (gibt Speicher frei) */
+  async orphans(): Promise<void> {
+    const list = await KO2.findOrphans();
+    if (!list) return;
+    if (!list.length) { status('KEINE VERWAISTEN DATEIEN GEFUNDEN', 'ok', 4000); return; }
+    const body = document.createElement('div');
+    body.innerHTML = `<p class="txt">${list.length} Datei${list.length > 1 ? 'en' : ''} · ${fmtBytes(list.reduce((a, o) => a + o.size, 0))} unter /sounds ohne gültigen Sample-Eintrag. Projekte bleiben unberührt.</p>` +
+      `<ul class="sum">${list.slice(0, 40).map(o => `<li>fid ${o.fid} · ${fmtBytes(o.size)} · ${esc(o.name || '—')} · ${o.why}</li>`).join('')}${list.length > 40 ? '<li>…</li>' : ''}</ul>`;
+    if (!(await modal({ title: 'VERWAISTE DATEIEN', body, ok: `${list.length} LÖSCHEN`, cancel: 'ABBRECHEN' }))) return;
+    const n = await KO2.deleteOrphans(list.map(o => o.fid));
+    status(`${n} VERWAISTE DATEI${n === 1 ? '' : 'EN'} GELÖSCHT`, 'ok', 5000);
+    this.sigDev = ''; bus.dirty = true;
+  },
+
   async copyDiag(): Promise<void> { await copyText(JSON.stringify(this.diagnose(), null, 2)); },
   renderDiag(): void {
     const box = $('#koDiag') as HTMLDetailsElement;
