@@ -1,7 +1,7 @@
 # KO-LAB – Rundenplan (Stand 10.12.2026)
 
 > Für Claude Code. **Eine Runde = ein abgeschlossener, getesteter, gepushter Stand.** Nicht vorgreifen, nicht mischen.
-> Reihenfolge: **Runde 5 → … → Runde 9 → Runde 10 (Bibliothek, Ordner, Slot-Plan) → Runde 11 (Aufräumen, PC-Ordner).** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
+> Reihenfolge: **Runde 5 → … → Runde 9 → Runde 10 (Bibliothek, Ordner, Slot-Plan) → Runde 11 (Kategorien in KO-LAB) → Runde 12 (Aufräumen, PC-Ordner).** Runde 5 und 6 brauchen das echte Gerät und haben deshalb Vorrang.
 > Frühere lokale Kit-Arbeit (falls als Branch vorhanden) geht in **Runde 10** auf.
 > Ergänzt `docs/BACKLOG.md` (Nutzerfeedback). `CLAUDE.md`-Regeln gelten weiter (Shared DSP, Touch, SysEx).
 
@@ -649,7 +649,87 @@ Reihenfolge per Ziehen. Ein Sample kann in mehreren Ordnern liegen. Samples per 
 
 ---
 
-## Runde 11 · Aufräumen + Senden an K.O. II **und** Ordner + gemerkte Ordner · Status: offen
+## Runde 11 · Kategorien in der KO-LAB-Bibliothek (Vorsortieren wie am K.O. II) · Status: offen
+
+> Nummerierung: Die Aufräum-/PC-Ordner-Runde ist jetzt **Runde 12** (Verweise auf „Runde 11“ innerhalb von Runde 10 meinen sie).
+> Baut auf Runde 10 auf (`Sample.category`, Slot-Plan, Persistenz, `KATEGORIE ▾`).
+
+**Nutzerfeedback (10.12., Bruder):** „KO-LAB baut ja selbst eine Datenbank auf. Ich werfe z. B. einmal Percs vom PC rein,
+suche mir aus, welche für dieses Projekt auf den K.O. II kommen. Wenn ich danach Kicks mache, muss ich erst die Percs
+löschen, sonst wühle ich durch einen Mix. Beim K.O. II gibt es unten schon das Raster KICK, SNARE, PERC, BASS, MELOD …
+**genau so ein Raster will ich auch in KO-LAB**, damit ich vorsortieren kann und nicht jedes Mal alles löschen und neu
+hochladen muss.“
+
+**Ziel:** Die KO-LAB-Bibliothek ist eine dauerhafte, nach Kategorien sortierte Sample-Datenbank. Man importiert einmal,
+blättert per Reiter wie am K.O. II und lädt gezielt – ohne Aufräumen zwischen Projekten.
+
+### Festgelegte Entscheidungen
+
+- **Zwei Achsen, klar getrennt:** **Kategorie** = Art des Sounds (Reiter rechts, genau wie in der K.O.-II-Liste) ·
+  **Ordner** = eigene Sammlung für Projekt/Genre (Leiste oben, Runde 10). Ein Sample hat genau **eine** Kategorie und kann in
+  beliebig vielen Ordnern liegen. Beides kombinierbar (Ordner „Jungle“ + Reiter PERC = nur die Jungle-Percs).
+- **Kategorien = Slot-Plan:** Die KO-LAB-Reiter sind dieselben Kategorien wie im Slot-Plan (Runde 10.3, Standard KICK,
+  SNARE, CYMB, PERC, BASS, MELOD, LOOP, USER 1, USER 2, SFX; eigene wie VOX erscheinen automatisch) + **`UNSORTIERT`**.
+  Ändert der Nutzer den Slot-Plan, ändern sich die Reiter auf beiden Seiten gleich.
+- **Kategorie bestimmt das Ziel:** Ein KICK-Sample geht beim normalen Laden automatisch in freie Slots der Kategorie KICK
+  am K.O. II (überschreibbar über `ZIEL ▾`). Damit ist das „Ziel“-Raster unten beim Laden meist schon richtig vorgewählt.
+- **Nichts wird gelöscht, um Ordnung zu halten:** Filtern statt Entfernen. Entfernen bleibt eine bewusste Aktion (Runde 10.1).
+
+### 11.1 Kategorie-Reiter in der Ansicht KO-LAB (`ui/home/library.ts`, Baustein aus `device.ts` wiederverwenden)
+
+- Gleiche Reiter-Leiste wie in der K.O.-II-Ansicht (gleicher Code, kein zweiter Nachbau): rechts senkrecht, schmal als
+  wischbare Chip-Reihe. Reiter `ALLE` · Kategorien mit Zähler · `UNSORTIERT` (nur sichtbar, wenn > 0).
+- Gewählter Reiter wird je Ansicht gemerkt (`localStorage` `kolab.lib.cat`), Wechsel KO-LAB ↔ K.O. II behält die Kategorie
+  bei, wenn es sie dort gibt (KICK bleibt KICK).
+- **Suchfeld** über der Liste (Name enthält …, sofort filternd, `/` fokussiert) – gegen das Wühlen bei großen Bibliotheken.
+- Sortierung: Name · zuletzt hinzugefügt · Länge. Anzeige je Zeile: Name, Länge, Kategorie-Kürzel (nur im Reiter `ALLE`),
+  Punkt = liegt auf dem K.O. II (aus der Geräte-Karte).
+- Leere Kategorie: `emptyState` „Noch keine Kicks · Dateien hierher ziehen“ (Import landet direkt in dieser Kategorie).
+
+### 11.2 Kategorie beim Import automatisch setzen (`state/categorize.ts`)
+
+Reihenfolge, erste Regel gewinnt:
+1. **Import in einen geöffneten Reiter** → diese Kategorie (Nutzer hat sie gewählt).
+2. **Ordnername** beim Import ganzer PC-Ordner (Drag & Drop eines Verzeichnisses über `webkitGetAsEntry()`, rekursiv;
+   Button `ORDNER IMPORTIEREN` über `showDirectoryPicker` bzw. `<input webkitdirectory>` als Fallback) – Unterordner
+   `Kicks/`, `Perc/` usw. werden zugeordnet.
+3. **Dateiname**, Wortgrenzen, ohne Groß/Klein (Tabelle in `categorize.ts`, erweiterbar):
+   KICK `kick|kck|bd|bassdrum` · SNARE `snare|snr|sd|clap|clp|rim` · CYMB `hat|hh|hihat|cymbal|cym|ride|crash|oh|ch` ·
+   PERC `perc|shaker|tamb|conga|bongo|tom|cowbell|clave|block` · BASS `bass|808|sub|reese` ·
+   MELOD `keys|key|chord|pad|piano|rhodes|synth|lead|pluck|stab|bell|guitar` · LOOP `loop|break|\d{2,3}\s?bpm` ·
+   SFX `fx|sfx|riser|impact|sweep|noise|foley` · VOX (nur wenn im Slot-Plan) `vox|vocal|voice|adlib|chant`.
+4. **Länge** als Hilfe: > 2,5 s und kein Treffer → Vorschlag LOOP, sonst `UNSORTIERT`.
+- Kein Raten bei Gleichstand (z. B. `kick_snare_loop`) → `UNSORTIERT`.
+- Nach dem Import: Statuszeile `24 IMPORTIERT · 10 PERC · 8 KICK · 6 UNSORTIERT` + Taste `UNSORTIERTE ANSEHEN`.
+- Bestehende Samples ohne Kategorie (aus Runde 10 oder älter) laufen beim ersten Start einmal durch die Regeln 3–4.
+
+### 11.3 Umsortieren schnell gemacht
+
+- Samples auf einen Reiter ziehen = Kategorie ändern (mehrere markierte auf einmal).
+- `KATEGORIE ▾` in der Aktionsleiste (aus Runde 10.1) + Tastenkürzel `Alt+1 … Alt+0` für die ersten zehn Kategorien.
+- Im Reiter `UNSORTIERT`: Vorhören per Leertaste/Antippen, dann Kategorie-Taste – schnelles Durchsortieren.
+
+### 11.4 Laden aus einer Kategorie
+
+- Markierte Samples → `AUF K.O. II LADEN`: Ziel = freie Slots der jeweiligen Kategorie (gemischte Auswahl wird auf die
+  passenden Bereiche verteilt). Vorschau im bestehenden Upload-Plan: `8 PERC → 312–319 · 2 KICK → 46, 47`.
+- Kein Platz mehr in einer Kategorie → Meldung mit Optionen `IN USER 1 LADEN` · `SLOT-PLAN ÄNDERN` · `ABBRECHEN`.
+
+### Tests
+
+Import von 20 Dateien mit gemischten Namen + einem Verzeichnis `Perc/` → Kategorien wie erwartet, Gleichstände in
+UNSORTIERT · Reiter PERC zeigt nur Percs, Suchfeld filtert innerhalb · Ziehen auf Reiter KICK ändert die Kategorie ·
+Laden aus gemischter Auswahl verteilt auf die richtigen Slot-Bereiche (`__SIM.log`) · eigener Slot-Plan mit VOX → Reiter VOX
+erscheint in beiden Ansichten · Neuladen → Kategorien bleiben · Screenshot-Matrix grün.
+
+### Abnahme (mit dem Bruder)
+
+Einen echten Sample-Ordner mit Unterordnern importieren → stimmt die Vorsortierung? Für ein Projekt nur Percs laden, danach
+nur Kicks – ohne etwas zu löschen. Zeit, um 10 Unsortierte einzuordnen, < 1 Minute.
+
+---
+
+## Runde 12 · Aufräumen + Senden an K.O. II **und** Ordner + gemerkte Ordner · Status: offen
 
 **Nutzerwunsch (06.12., nach v2.8):** Eine kleine Aufräum-Runde, die gleich ermöglicht, Samples **gleichzeitig auf den
 K.O. II und auf den Laptop** zu bringen. Außerdem soll sich KO-LAB **Ordner merken**, die über mehrere Sitzungen bestehen
@@ -675,7 +755,7 @@ Baut auf Runde 10 (Bibliothek/Ordner/Persistenz) auf: gemerkte PC-Ordner sind ei
   `navigator.storage.getDirectory()`): importierte Dateien werden dort abgelegt und beim nächsten Start wieder gelistet;
   Ziel `ORDNER` wird dort zum ZIP-/WAV-Download.
 
-### 11.1 Aufräumen (keine Verhaltensänderung)
+### 12.1 Aufräumen (keine Verhaltensänderung)
 
 - **Begriffe:** „Gerät“ nur noch, wo ein Audio-/MIDI-Gerät allgemein gemeint ist (Ausgabegerät, Mikrofon). Wo der
   K.O. II gemeint ist → `K.O. II`. Bekannte Stellen: `KO2_STATE_MSG` (`noport`, `noanswer`, `wedged`),
@@ -698,7 +778,7 @@ Baut auf Runde 10 (Bibliothek/Ordner/Persistenz) auf: gemerkte PC-Ordner sind ei
     Status-Tabelle (Runde · Version · offene Abnahme am Gerät) + aktuelle/kommende Runden + Messwerte.
   - `docs/BACKLOG.md`: Status je Punkt (P1–P5) aktualisieren.
 
-### 11.2 Senden an: K.O. II und/oder Ordner (`ui/home/library.ts`, `ui/send.ts` neu, nutzt `KO2`, `FOLDER`)
+### 12.2 Senden an: K.O. II und/oder Ordner (`ui/home/library.ts`, `ui/send.ts` neu, nutzt `KO2`, `FOLDER`)
 
 - Die Hauptaktion der markierten KO-LAB-Samples wird **`SENDEN`** mit zwei Ziel-Schaltern daneben:
   `K.O. II` · `ORDNER: <NAME>` (beide an/aus, mindestens eins an, Wahl in `localStorage` `kolab.targets`).
@@ -715,7 +795,7 @@ Baut auf Runde 10 (Bibliothek/Ordner/Persistenz) auf: gemerkte PC-Ordner sind ei
   K.O. II komplett auf den Laptop sichern. (Projekte bleiben unberührt.)
 - Ohne File-System-Access: Ziel `ORDNER` = ein Download (1 Datei → WAV, mehrere → ZIP über `jszip`).
 
-### 11.3 Gemerkte Ordner (`state/places.ts` neu, ersetzt die Speicherung in `ui/folder.ts`)
+### 12.3 Gemerkte Ordner (`state/places.ts` neu, ersetzt die Speicherung in `ui/folder.ts`)
 
 - **Datenmodell** (IndexedDB `ko-lab`, Version 2, Migration: alter `kv`/`folder`-Eintrag wird Ort mit Rolle `ziel`):
   - `places`: `{ id, name, handle, role: 'quelle' | 'ziel' | 'beides', addedAt, lastScan, fileCount }`

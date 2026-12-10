@@ -72,3 +72,4 @@ Wer nur 40 Kicks hat, verschenkt 60 Plätze; eigene Kategorien wie „Vocals“ 
 - KO-LAB-Liste: markierte Samples lassen sich nur hochladen oder abwählen – Entfernen, Umbenennen, In-Ordner fehlen.
 - Ordner in KO-LAB („Jungle Drums“, „Boom Bap“), Doppelklick lädt den ganzen Ordner auf den K.O. II, Slot pro Sample festlegbar.
 - Eigener Slot-Plan: z. B. nur 45 Kicks → Slots 46–99 für Vocals/FX nutzen (P2 konkretisiert).
+- (Bruder, 2. Nachricht) Kategorie-Raster KICK/SNARE/PERC … auch in der KO-LAB-Bibliothek, um einmal importierte Samples vorzusortieren statt zwischen Projekten alles zu löschen → Runde 11.
