@@ -66,3 +66,9 @@ Wer nur 40 Kicks hat, verschenkt 60 Plätze; eigene Kategorien wie „Vocals“ 
 
 - Im offiziellen Tool wurde bei einer Melodie keine Waveform angezeigt (Fehler dort, nicht in KO-LAB). KO-LAB soll für jedes importierbare Sample immer eine Waveform zeigen; bei Decode-Fehlern klare Meldung statt leerer Fläche.
 - Positiv hervorgehoben: Presets als 1-Klick-Sounds, CHOP-Tab, MIC-Recording, Nutzung am Tablet, installierbar als App. Diese Bereiche bei Umbauten nicht verschlechtern.
+
+## Nachtrag Praxistest 10.12.2026 (v2.8) → Runde 10
+
+- KO-LAB-Liste: markierte Samples lassen sich nur hochladen oder abwählen – Entfernen, Umbenennen, In-Ordner fehlen.
+- Ordner in KO-LAB („Jungle Drums“, „Boom Bap“), Doppelklick lädt den ganzen Ordner auf den K.O. II, Slot pro Sample festlegbar.
+- Eigener Slot-Plan: z. B. nur 45 Kicks → Slots 46–99 für Vocals/FX nutzen (P2 konkretisiert).

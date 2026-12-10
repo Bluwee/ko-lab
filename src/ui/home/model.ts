@@ -22,7 +22,7 @@ export const wrapName = (n: string) => n.toUpperCase().replace(/[<>&"]/g, '').re
 
 /**
  * Gruppentasten → Slot-Bereiche. A–C wie die Werks-Bänke, D = frei wählbar (Standard: 700–799).
- * Runde 11 legt D auf das aktive Kit; bis dahin folgt D dem gewählten Bank-Reiter.
+ * Runde 10 legt D auf den geladenen Ordner; bis dahin folgt D dem gewählten Bank-Reiter.
  */
 export const FACE_GROUPS: Array<{ key: string; label: string; from: number; to: number }> = [
   { key: 'A', label: 'KICK', from: 1, to: 99 },
@@ -81,7 +81,7 @@ export const H = {
     const g = this.grp(), a = g.from + this.page * 12, b = Math.min(g.to, a + 11);
     return `${g.key} · ${a}–${b}`;
   },
-  /** Gruppe D folgt dem Bank-Reiter (bis Runde 11 sie auf das aktive Kit legt) */
+  /** Gruppe D folgt dem Bank-Reiter (bis Runde 10 sie auf den geladenen Ordner legt) */
   setBankD(i: number, show: boolean): void {
     const b = KO2_BANKS[i];
     FACE_GROUPS[3] = { key: 'D', label: b.label, from: b.from, to: b.to };

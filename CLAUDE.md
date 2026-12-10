@@ -99,7 +99,7 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
   Im Tab sind Top-Display, Transport und Werkstatt ausgeblendet → Statusmeldungen gehen zusätzlich nach `#homeStatus`.
 - `HOME` (`ui/home/`) nutzt `DEVICEUI` (Bibliothek `#koSrc`, Geräteliste `#koSlots`) mit – keine zweite Liste.
 - Pads: Quelle KO-LAB = gerenderter Klang (`renderSample`) direkt auf `ENGINE.out` (Rack ist drin, kein Live-Bus);
-  Quelle GERÄT = `KO2.audition`, gesperrt bei `busy-op`. `FACE_GROUPS` (A–D → Slot-Bereiche) ist der Haken für Runde 11 (D folgt bis dahin dem Bank-Reiter).
+  Quelle GERÄT = `KO2.audition`, gesperrt bei `busy-op`. `FACE_GROUPS` (A–D → Slot-Bereiche) ist der Haken für Runde 10 (D folgt bis dahin dem Bank-Reiter).
 - Drag & Drop: `application/x-kolab-samples` (IDs) auf Pad = Upload in genau diesen Slot (Rückfrage, wenn belegt),
   mehrere = ab Slot, belegte überspringen; `application/x-kolab-slots` auf die Bibliothek = `KO2.pull`. Touch-Ersatz:
   markieren → Pad antippen → Rückfrage. Dateien auf ein Pad = importieren + hochladen.
