@@ -43,15 +43,15 @@ export type Ko2State = 'off' | 'search' | 'noport' | 'nooutput' | 'busy' | 'nosy
 export const KO2_STATE_MSG: Record<Ko2State, string> = {
   off: 'NICHT VERBUNDEN',
   search: 'K.O. II GETRENNT · WARTE AUF USB …',
-  noport: 'K.O. II NICHT IN DER MIDI-LISTE · USB-C-DATENKABEL (KEIN LADEKABEL) · GERÄT EIN · ANDEREN USB-PORT',
+  noport: 'K.O. II NICHT IN DER MIDI-LISTE · USB-C-DATENKABEL (KEIN LADEKABEL) · K.O. II EINSCHALTEN · ANDEREN USB-PORT',
   nooutput: 'EP-133-EINGANG OHNE AUSGANG · DIAGNOSE KOPIEREN UND SENDEN',
   busy: 'PORT BELEGT · SAMPLE-TOOL, ZWEITEN KO-LAB-TAB ODER DAW SCHLIESSEN, DANN NEU VERBINDEN',
   nosysex: 'SYSEX NICHT ERLAUBT · AUF VERBINDEN TIPPEN UND „MIDI-GERÄTE STEUERN“ ZULASSEN',
   connecting: 'VERBINDE …',
-  noanswer: 'K.O. II ANTWORTET NICHT · GERÄT AUS/EIN, NEU VERBINDEN',
+  noanswer: 'K.O. II ANTWORTET NICHT · K.O. II AUS/EIN, NEU VERBINDEN',
   ready: 'VERBUNDEN',
   'busy-op': 'ARBEITET …',
-  wedged: 'FEHLERZUSTAND · GERÄT AUS/EIN, DANN NEU VERBINDEN',
+  wedged: 'FEHLERZUSTAND · K.O. II AUS/EIN, DANN NEU VERBINDEN',
 };
 
 /** Warum „belegt“? port = open() abgelehnt · tab = zweiter KO-LAB-Tab · foreign = fremde SysEx-Antworten (Sample-Tool …) */
@@ -162,7 +162,7 @@ export const KO2 = {
     if (now - this.foreignLogged < 5000) { bus.dirty = true; return; }   // Meldung/Log höchstens alle 5 s
     this.foreignLogged = now;
     this.log('foreign');
-    status('⚠ ANDERES PROGRAMM GREIFT AUF DEN K.O. II ZU (SAMPLE-TOOL?) · BITTE SCHLIESSEN – GLEICHZEITIGE ZUGRIFFE KÖNNEN DAS GERÄT BLOCKIEREN', 'err', 8000);
+    status('⚠ ANDERES PROGRAMM GREIFT AUF DEN K.O. II ZU (SAMPLE-TOOL?) · BITTE SCHLIESSEN – GLEICHZEITIGE ZUGRIFFE KÖNNEN DEN K.O. II BLOCKIEREN', 'err', 8000);
     bus.dirty = true;
   },
 
@@ -251,6 +251,7 @@ export const KO2 = {
       await DEVMAP.ensure();
       this.wedgedLock = false;
       this.setState('ready');
+      setTimeout(() => { void this.autoNames(); }, 300);
       try { localStorage.setItem('kolab.ko2auto', '1'); } catch { /* ok */ }
       status(`${this.headline()} · ${list.length} SAMPLES · ${(this.usedBytes() / 1048576).toFixed(1)} MB BELEGT`, 'ok', 5000);
     } catch (e) {
@@ -297,7 +298,7 @@ export const KO2 = {
       this.state = 'wedged';
       this.wedgedLock = true;
       this.lastError = msg;
-      status('K.O. II IM FEHLERZUSTAND · GERÄT AUS- UND WIEDER EINSCHALTEN, DANN NEU VERBINDEN', 'err', 0);
+      status('K.O. II IM FEHLERZUSTAND · K.O. II AUS- UND WIEDER EINSCHALTEN, DANN NEU VERBINDEN', 'err', 0);
     } else {
       if (this.state === 'busy-op') this.state = 'ready';
       this.lastError = msg;
@@ -307,9 +308,14 @@ export const KO2 = {
     bus.dirty = true;
   },
 
+  /** Laufender Hintergrund-Zugriff (Namen nachladen) – Vordergrund-Aktionen warten kurz darauf statt abzubrechen */
+  bg: null as Promise<unknown> | null,
+  bgYield: false,
+
   async run<T>(label: string, fn: (c: Ko2Client) => Promise<T>): Promise<T | null> {
+    if (this.bg && this.state === 'busy-op') { this.bgYield = true; await this.bg.catch(() => undefined); }
     const c = this.client;
-    if (!c || this.state === 'wedged') { status(this.state === 'wedged' ? 'ERST GERÄT AUS-/EINSCHALTEN UND NEU VERBINDEN' : 'K.O. II NICHT VERBUNDEN', 'err'); return null; }
+    if (!c || this.state === 'wedged') { status(this.state === 'wedged' ? 'ERST K.O. II AUS-/EINSCHALTEN UND NEU VERBINDEN' : 'K.O. II NICHT VERBUNDEN', 'err'); return null; }
     if (this.state === 'busy-op') { status('K.O. II IST NOCH BESCHÄFTIGT', 'err', 2000); return null; }
     if (this.state !== 'ready') { status(this.msg(), 'err', 4000); return null; }
     if (Date.now() - c.foreign.last < 3000) { status(BUSY_MSG.foreign, 'err', 6000); return null; }
@@ -507,6 +513,40 @@ export const KO2 = {
     const ok = await this.run('UMBENENNEN', c => c.setSampleMeta(slot, { name: ko2Name(name) }));
     if (ok !== null) this.names.set(slot, ko2Name(name));
     if (ok !== null) status(`SLOT ${slot} HEISST JETZT „${ko2Name(name)}“`, 'ok');
+  },
+
+  /**
+   * Namen im Hintergrund nachladen, solange die Liste nur Dateinamen wie „043.pcm“ zeigt (ältere Uploads, Werks-Samples).
+   * In kleinen Paketen; jede Vordergrund-Aktion (run) hat Vorrang. Fehler bleiben still (Name bleibt dann die Nummer).
+   */
+  async autoNames(): Promise<void> {
+    if (this.bg) return;
+    const ep = this.epoch;
+    const todo = () => this.slots.filter(s => !this.names.has(s.slot) && /^\d{1,3}(\.pcm)?$/i.test(s.name.trim())).map(s => s.slot);
+    for (let guard = 0; guard < 200 && ep === this.epoch && this.client; guard++) {
+      const list = todo();
+      if (!list.length) break;
+      if (this.state !== 'ready') { await sleep(800); continue; }
+      const c = this.client, batch = list.slice(0, 6);
+      this.state = 'busy-op'; this.bgYield = false; this.progress = { label: 'NAMEN LADEN', frac: 0 };
+      const job = (async () => {
+        for (const sl of batch) {
+          if (this.bgYield || ep !== this.epoch) break;
+          let nm = '';
+          try { const m = await c.getSampleMeta(sl); if (typeof m.name === 'string') nm = m.name.trim(); }
+          catch (e) { if (e instanceof Ko2DebugFrameError) throw e; }
+          const s = this.occupied(sl);
+          this.names.set(sl, nm || (s?.name ?? ''));
+          if (s && nm) s.name = nm;
+        }
+      })();
+      this.bg = job;
+      try { await job; } catch (e) { this.bg = null; this.fail(e); return; }
+      this.bg = null;
+      if (this.state === 'busy-op') { this.state = 'ready'; this.progress = { label: '', frac: 0 }; }
+      bus.dirty = true;
+      await sleep(40);
+    }
   },
 
   /** Namen aus den Metadaten nachladen (LIST liefert nur Dateinamen wie „043.pcm“) */

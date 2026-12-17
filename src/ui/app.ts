@@ -8,7 +8,7 @@ import { gainToDb, semisToRate } from '../audio/util';
 import { workletsEnabled, workletsReady } from '../audio/worklets/loader';
 import { PRESETS } from '../presets';
 import { bus, type StatusKind } from '../state/bus';
-import { INIT_SETTINGS, KO, getPath, outChannels, tailSeconds } from '../state/settings';
+import { INIT_SETTINGS, getPath, outChannels, tailSeconds } from '../state/settings';
 import { STATE, current, holder, type Sample } from '../state/store';
 import { onSettingChange } from './actions';
 import { CHOP } from './chop';
@@ -25,7 +25,19 @@ import { SHELL } from './shell';
 
 export const KNOBS = new Map<string, Knob>();
 
+/** Während UI.refresh ändern sich keine Einstellungen → Schätzung (inkl. JSON-Hash) je Sample nur einmal pro Durchlauf */
+let estPass = 0;
+const estMemo = new WeakMap<Sample, { pass: number; v: { bytes: number; sec: number; exact: boolean } }>();
 export function estimateExport(smp: Sample): { bytes: number; sec: number; exact: boolean } {
+  if (!estPass) return estimateRaw(smp);
+  const m = estMemo.get(smp);
+  if (m && m.pass === estPass) return m.v;
+  const v = estimateRaw(smp);
+  estMemo.set(smp, { pass: estPass, v });
+  return v;
+}
+let estCounter = 0;
+function estimateRaw(smp: Sample): { bytes: number; sec: number; exact: boolean } {
   if (smp.analysis && smp.analysis.hash === hashOf(smp)) return { bytes: smp.analysis.bytes, sec: smp.analysis.sec * (smp.settings.workshop.speedHack ? 2 : 1), exact: true };
   const s = smp.settings, w = s.workshop, tr = effectiveTrim(smp), sr = smp.buffer.sampleRate;
   const rate = s.fx.pitch.on ? semisToRate(s.fx.pitch.semis) : 1;
@@ -110,7 +122,12 @@ export const UI = {
     bus.dirty = true;
   },
 
+  listSig: '',
   refresh(): void {
+    estPass = ++estCounter;
+    try { this.refreshInner(); } finally { estPass = 0; }
+  },
+  refreshInner(): void {
     bus.dirty = false;
     const smp = current(), h = holder();
     // Presets
@@ -120,7 +137,7 @@ export const UI = {
     $('#dropzone').style.display = STATE.samples.length ? 'none' : '';
     $('#dispEmpty').style.display = STATE.samples.length ? 'none' : '';
     ($('#btnKit') as HTMLButtonElement).disabled = STATE.busy;
-    $('#list').innerHTML = STATE.samples.map((s, i) => {
+    const rows = STATE.samples.map((s, i) => {
       const est = estimateExport(s);
       return `<div class="row${s.id === STATE.selectedId ? ' sel' : ''}" data-id="${s.id}">
         <span class="row-n">${String(i + 1).padStart(2, '0')}</span>
@@ -128,6 +145,7 @@ export const UI = {
         <div class="row-meta">${fmtSec(est.sec)} · ${CH_LABEL[s.settings.workshop.channel]}${s.settings.workshop.speedHack ? ' · 2×' : ''} · ${est.exact ? '' : '≈'}${fmtBytes(est.bytes)}${s.preset != null ? ' · P' + (s.preset + 1) : ''}</div></div>
         <button class="row-del" data-del="${s.id}" title="Entfernen" aria-label="Entfernen">×</button></div>`;
     }).join('');
+    if (rows !== this.listSig) { this.listSig = rows; $('#list').innerHTML = rows; }
     // Speicher
     let total = 0;
     for (const s of STATE.samples) total += estimateExport(s).bytes;

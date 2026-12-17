@@ -33,13 +33,13 @@ export const FOLDER = {
   info(): void {
     const el = $('#folderInfo'), b = $('#btnLinkFolder');
     if (!this.supported) {
-      el.textContent = 'ORDNER-EXPORT BRAUCHT CHROME/EDGE AUF DESKTOP · HIER SPEICHERN „SAVE TO FOLDER“-TASTEN ALS NORMALER WAV-/ZIP-DOWNLOAD';
-      b.textContent = 'LINK FOLDER · HIER NICHT VERFÜGBAR';
+      el.textContent = 'PC-ORDNER BRAUCHT CHROME/EDGE AUF DESKTOP · HIER SPEICHERN „IN PC-ORDNER“ ALS NORMALER WAV-/ZIP-DOWNLOAD';
+      b.textContent = 'PC-ORDNER · HIER NICHT VERFÜGBAR';
       return;
     }
-    el.textContent = this.handle ? `ORDNER: ${this.handle.name} · 1-KLICK-SPEICHERN OHNE DIALOG` : 'KEIN ORDNER VERKNÜPFT · Z. B. ABLETON „USER LIBRARY/SAMPLES“';
+    el.textContent = this.handle ? `PC-ORDNER: ${this.handle.name} · 1-KLICK-SPEICHERN OHNE DIALOG` : 'KEIN PC-ORDNER VERKNÜPFT · Z. B. ABLETON „USER LIBRARY/SAMPLES“';
     b.classList.toggle('linked', !!this.handle);
-    b.textContent = this.handle ? `ORDNER: ${this.handle.name.toUpperCase()} · ÄNDERN` : 'LINK FOLDER · ORDNER VERKNÜPFEN';
+    b.textContent = this.handle ? `PC-ORDNER: ${this.handle.name.toUpperCase()} · ÄNDERN` : 'PC-ORDNER VERKNÜPFEN';
   },
   async link(): Promise<boolean> {
     if (!this.supported) { status('ORDNER-VERKNÜPFUNG HIER NICHT UNTERSTÜTZT → EXPORT .WAV / ZIP NUTZEN', 'err', 5000); return false; }
@@ -47,7 +47,7 @@ export const FOLDER = {
       const h = await (window as PickerWindow).showDirectoryPicker!({ id: 'kolab-export', mode: 'readwrite', startIn: 'music' });
       this.handle = h;
       try { await IDB.set('folder', h); } catch { /* ok */ }
-      this.info(); status('ORDNER VERKNÜPFT: ' + h.name.toUpperCase(), 'ok');
+      this.info(); status('PC-ORDNER VERKNÜPFT: ' + h.name.toUpperCase(), 'ok');
       return true;
     } catch (e) {
       const err = e as DOMException;

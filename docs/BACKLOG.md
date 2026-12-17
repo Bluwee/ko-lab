@@ -51,7 +51,8 @@ Wer nur 40 Kicks hat, verschenkt 60 Plätze; eigene Kategorien wie „Vocals“ 
 
 ## P4 · Speicher & Formate an aktuelle Hardware/Firmware anpassen
 
-> Stand Runde 4: Kapazität 64/128 MB umschaltbar (Standard 128 MB) – erledigt. Sampleraten 26,25/32 kHz noch offen.
+> Stand Runde 4: Kapazität 64/128 MB umschaltbar (Standard 128 MB) – erledigt. Sampleraten 26,25/32 kHz seit 2be1d22 wählbar;
+> ab v2.11 geht die Rate wie beim Sample-Tool im PUT mit (vorher nachträglich per META → am Gerät evtl. ignoriert). Abnahme am Gerät offen.
 
 - **128 MB:** Der Bruder hat die 128-MB-Hardware-Revision. Speicherbalken umschaltbar `64 MB / 128 MB` (Einstellung merken, Standard 128 MB), `KO.MEMORY_BYTES` nicht mehr fest.
 - **OS 2.5 – niedrigere Sampleraten:** Laut Firmware-Update stehen neben 46,875 kHz auch **26,25 kHz und 32 kHz** zur Verfügung, ausdrücklich zum Speichersparen; Mono-Samples bis 40 s. → Export-Samplerate um `32000` und `26250` erweitern, Speicherberechnung entsprechend.

@@ -14,7 +14,7 @@ import { UI } from './ui/app';
 import { CHOP } from './ui/chop';
 import { bindEvents, bindMidi } from './ui/events';
 import { FOLDER } from './ui/folder';
-import { MICUI } from './ui/mic';
+import { MICLAZY } from './ui/micLoader';
 import { PLAY } from './ui/play';
 import { SEQUI } from './ui/seq';
 import { DEVICEUI } from './ui/device';
@@ -44,8 +44,8 @@ function frame(): void {
     if (pc) pc.innerHTML = `POS <b>${fmtSec(ENGINE.position())}</b>`;
   }
   if (bus.waveDirty) { bus.waveDirty = false; WAVE.draw(); }
-  WAVE.drawMeter();
-  if (STATE.tab === 'mic') MICUI.frame();
+  if (STATE.tab !== 'ko2') WAVE.drawMeter();   // Display (mit Pegel) ist auf der Startseite ausgeblendet
+  if (STATE.tab === 'mic') MICLAZY.ui?.frame();
   if (STATE.tab === 'ko2') HOME.frame();
   SEQUI.frame(); // Playhead-Queue auch in anderen Tabs abbauen (Sequencer läuft tab-übergreifend)
   requestAnimationFrame(frame);
@@ -56,7 +56,6 @@ UI.build();
 CHOP.buildUI();
 PLAY.build();
 SEQUI.build();
-MICUI.build();
 DEVICEUI.build();
 HOME.build();
 PLANUI.build();

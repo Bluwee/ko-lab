@@ -77,7 +77,7 @@ body.tab-prep .subnav,body.tab-chop .subnav{display:flex}
 .key:active{transform:translateY(2px);box-shadow:0 1px 0 var(--mid-d)}
 .key.dark{background:var(--anth);color:#F2F2EC;box-shadow:0 3px 0 var(--anth-d)}
 .key.dark:active{box-shadow:0 1px 0 var(--anth-d)}
-.key.orange,.key.on-orange{background:var(--orange);color:#fff;box-shadow:0 3px 0 var(--orange-d)}
+.key.orange{background:var(--orange);color:#fff;box-shadow:0 3px 0 var(--orange-d)}
 .key:disabled{opacity:.45;pointer-events:none}
 .key.wide{width:100%}
 .led{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8E8E88;flex:0 0 auto}
@@ -94,7 +94,6 @@ body.tab-prep .subnav,body.tab-chop .subnav{display:flex}
 .ab .sep{padding:0}
 .ab span.act{background:var(--anth);color:#fff}
 .ab.a-mode span.act{background:var(--orange)}
-.ab-lbl{font-size:9px;display:block}
 .presets{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
 .pad{border:none;border-radius:10px;background:var(--mid);box-shadow:0 3px 0 var(--mid-d);min-height:68px;padding:8px 9px;display:flex;flex-direction:column;
   justify-content:space-between;align-items:flex-start;text-align:left;gap:4px;min-width:0}
@@ -352,10 +351,7 @@ body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
   .seq-grooves{flex-basis:100%}
 }
 
-/* ---------- K.O. II · GERÄT ---------- */
-.ko-mem{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;background:var(--disp);color:var(--lcd);border-radius:10px;padding:10px 12px;box-shadow:0 0 0 4px #D0D0C9}
-.ko-mem .mem-lbl{color:var(--lcd2)}
-.ko-mem .pseg{background:#2a2a2a}.ko-mem .pseg button{min-height:32px;padding:0 10px}
+/* ---------- K.O. II · Listen, Speicherbalken, Fortschritt ---------- */
 .ko-bar{position:relative;height:14px;background:#262626;border-radius:2px;overflow:hidden}
 .ko-bar i{position:absolute;top:0;bottom:0;left:0}
 .ko-bar .used{background:var(--lcd)}
@@ -365,9 +361,6 @@ body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
 .ko-prog.on{display:flex}
 .ko-prog-bar{flex:0 0 220px;height:8px;background:var(--mid);border-radius:4px;overflow:hidden}
 .ko-prog-bar i{display:block;height:100%;width:0;background:var(--orange)}
-.ko-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;margin-top:14px}
-.ko-col{min-width:0;display:flex;flex-direction:column}
-.ko-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .ko-info{font-size:10px;color:var(--ink2);margin-left:auto}
 .ko-list{border:1.5px solid var(--line);border-radius:10px;max-height:360px;overflow-y:auto;overscroll-behavior:auto;touch-action:pan-y;background:#F1F1EC}
 .ko-row{display:grid;grid-template-columns:22px 42px minmax(0,1fr) auto 40px;gap:8px;align-items:center;min-height:42px;padding:0 6px 0 10px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:pan-y}
@@ -384,16 +377,9 @@ body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
 .ko-banks{flex-wrap:wrap}
 .ko-banks button{flex:0 1 auto;min-height:36px;font-size:9.5px;padding:0 8px}
 .ko-banks button small{display:block;font-size:8px;opacity:.7}
-.ko-target{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .ko-start{display:flex;gap:8px;align-items:center;font-size:10.5px;font-weight:800}
 .ko-start input{width:84px;min-height:42px;border:none;border-radius:8px;background:var(--disp);color:var(--lcd);font:800 15px var(--mono);text-align:center}
-.ko-plan{font-size:10px;color:var(--ink2);line-height:1.45;min-height:30px;margin-bottom:10px}
-.ko-plan b{color:var(--ink)}
-.ko-plan .warn{color:var(--orange);font-weight:800}
-.ko-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
-.ko-acts .key{min-height:46px;font-size:10.5px;padding:0 6px}
-#koConnect.on{background:var(--orange)}
-@media (max-width:1000px){ .ko-grid{grid-template-columns:minmax(0,1fr)} .ko-mem{grid-template-columns:minmax(0,1fr) auto} .ko-mem .mem-lbl{grid-column:1/-1} .ko-acts{grid-template-columns:repeat(2,minmax(0,1fr))} }
+#koConnect.on .led{background:var(--orange);box-shadow:0 0 6px var(--orange)}
 
 /* ---------- K.O. II · PORTS / DIAGNOSE (Runde 5) ---------- */
 .v-head .v-name.bad{color:var(--orange)}
@@ -414,6 +400,11 @@ body.tab-chop .wave-wrap{height:clamp(190px,34vh,330px)}
 .ko-diag-row .ko-info{margin-left:0;flex:1 1 240px}
 @media (max-width:760px){ .ko-port{grid-template-columns:34px minmax(0,1fr);row-gap:2px;padding:6px 0} .ko-port span:not(.nm){grid-column:2} }
 
-/* ---------- AUSGABEGERÄT (Runde 6) ---------- */
-.tag-sel{appearance:none;-webkit-appearance:none;background:transparent;font-family:inherit;text-transform:uppercase;max-width:280px;min-height:28px;cursor:pointer;text-overflow:ellipsis;overflow:hidden}
-.tag-sel.hot{border-color:var(--anth);color:var(--ink)}
+/* Runde 12a · SPIELEN / AUFNEHMEN: Inhalt zuerst. Presets + Transport nur in BEARBEITEN, Display kompakt,
+   links nur die Sample-Liste (WERKSTATT/EXPORT gehören zum Bearbeiten) */
+body.tab-play .transport,body.tab-mic .transport{display:none}
+body.tab-play .wave-wrap,body.tab-mic .wave-wrap{height:clamp(64px,11vh,104px)}
+body.tab-play .d-foot,body.tab-mic .d-foot{display:none}
+body.tab-play #pWork,body.tab-play #pExport,body.tab-mic #pWork,body.tab-mic #pExport{display:none}
+body.tab-play .display,body.tab-mic .display{margin-bottom:16px}
+.dropzone .txt{display:block;text-transform:none;letter-spacing:0;font-weight:400}

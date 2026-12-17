@@ -144,9 +144,14 @@ export const WAVE = {
   },
 
   meter: { l: 0, r: 0, hl: 0, hr: 0, ht: [0, 0] },
+  /** Größe des zuletzt gezeichneten, komplett dunklen Pegels (0 = muss neu gezeichnet werden) */
+  meterIdleW: 0,
   drawMeter(): void {
     const g = this.mg, W = this.mcv.width, H = this.mcv.height, m = this.meter, dpr = this.dpr;
     const [pl, pr] = this.levelSource ? this.levelSource() : ENGINE.ctx ? ENGINE.levels() : [0, 0];
+    // Stille + abgeklungen + schon dunkel gezeichnet → nichts zu tun (spart auf Tablets Akku)
+    if (pl < 1e-4 && pr < 1e-4 && m.l <= 0 && m.r <= 0 && m.hl <= 0.02 && m.hr <= 0.02 && this.meterIdleW === W * 10000 + H) return;
+    this.meterIdleW = 0;
     const now = performance.now();
     const toN = (v: number) => clamp((gainToDb(v) + 60) / 60, 0, 1);
     m.l = Math.max(toN(pl), m.l - 0.025); m.r = Math.max(toN(pr), m.r - 0.025);
@@ -163,6 +168,7 @@ export const WAVE = {
         g.fillRect(x, y, bw, sh);
       }
     });
+    if (m.l <= 0 && m.r <= 0 && m.hl <= 0.02 && m.hr <= 0.02) this.meterIdleW = W * 10000 + H;
   },
 };
 

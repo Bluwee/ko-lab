@@ -8,13 +8,13 @@ import { status } from '../state/bus';
 import { getPath } from '../state/settings';
 import { STATE, addSample, current, holder, type Tab } from '../state/store';
 import { HOME } from './home';
-import { applyToAll, exportBatch, exportCurrent, importDrop, importFiles, loadStarterKit, onSettingChange, removeSample, selectPreset, selectSample, setTab } from './actions';
+import { applyToAll, exportBatch, exportCurrent, importDrop, importFiles, loadStarterKit, onSettingChange, removeSample, selectPreset, selectSample } from './actions';
 import { UI } from './app';
 import { CHOP } from './chop';
 import { $ } from './dom';
 import { FOLDER } from './folder';
 import { releaseActiveKnob } from './knob';
-import { MICUI } from './mic';
+import { MICLAZY } from './micLoader';
 import { KEY_CODES, PAD_CODES, PLAY } from './play';
 import { SEQUI } from './seq';
 import { DEVICEUI } from './device';
@@ -48,7 +48,7 @@ async function connectMidi(): Promise<void> {
   const st = await MIDI.connect();
   if (st === 'na') status('WEBMIDI HIER NICHT VERFÜGBAR (BROWSER/IFRAME) · PADS & KEYS PER TOUCH/TASTATUR', 'err', 5000);
   else if (st === 'denied') status('MIDI NICHT ERLAUBT · ÜBER HTTPS/LOCALHOST ÖFFNEN UND FREIGEBEN', 'err', 6000);
-  else status(MIDI.ports.length ? 'MIDI: ' + MIDI.ports.map(p => p.input.name).join(', ').toUpperCase() : 'MIDI BEREIT · KEIN GERÄT GEFUNDEN', 'ok', 4000);
+  else status(MIDI.ports.length ? 'MIDI: ' + MIDI.ports.map(p => p.input.name).join(', ').toUpperCase() : 'MIDI BEREIT · KEIN MIDI-GERÄT GEFUNDEN', 'ok', 4000);
   midiLabel();
 }
 
@@ -132,7 +132,8 @@ export function bindEvents(): void {
     }
     if (STATE.tab === 'mic' && e.code === 'KeyR' && !onKnob) {
       e.preventDefault();
-      if (!e.repeat && (MICUI.st.mode === 'rec' || MICUI.st.mode === 'hum')) MICUI.toggleRec(MICUI.st.mode);
+      const MICUI = MICLAZY.ui;
+      if (MICUI && !e.repeat && (MICUI.st.mode === 'rec' || MICUI.st.mode === 'hum')) MICUI.toggleRec(MICUI.st.mode);
       return;
     }
     if (e.code === 'Space') {

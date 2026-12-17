@@ -127,10 +127,15 @@ export const PERSIST = {
   /** Nach jeder UI-Änderung aufgerufen (bus.dirty) – entprellt 500 ms */
   schedule(): void {
     if (!this.ready) return;
+    const now = Date.now();
+    if (!this.pending) this.pendingSince = now;
     this.pending = true;
     if (this.timer) clearTimeout(this.timer);
+    // Dauernde Änderungen (Upload, Knob-Drehen) dürfen das Speichern nicht endlos aufschieben → spätestens nach 2 s
+    if (now - this.pendingSince > 2000) { this.timer = 0; void this.save(); return; }
     this.timer = setTimeout(() => { this.timer = 0; void this.save(); }, 500);
   },
+  pendingSince: 0,
   /** Ungesicherte Änderungen (für beforeunload) */
   unsaved(): boolean { return this.ready ? this.pending : (!this.loading && STATE.samples.length > 0); },
 

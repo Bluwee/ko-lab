@@ -86,7 +86,7 @@ export const EDIT = {
     document.querySelectorAll<HTMLElement>('#k2Mode button').forEach(b => b.classList.toggle('on', !!p && b.dataset.v === p.mode));
     $('#k2EditHint').textContent = smp
       ? 'Gilt für die KO-LAB-Pads. IN/OUT wird beim Laden auf den K.O. II mitgenommen.'
-      : H.sel?.kind === 'dev' ? 'Sounds auf dem K.O. II stellst du am Gerät ein (folgt hier später).' : 'Pad antippen, um seinen Sound einzustellen.';
+      : H.sel?.kind === 'dev' ? 'Sounds auf dem K.O. II stellst du direkt am K.O. II ein (folgt hier später).' : 'Pad antippen, um seinen Sound einzustellen.';
     if (!p || !t || !smp) return;
     this.knobs.vol.set(p.vol); this.knobs.pitch.set(p.pitch); this.knobs.attack.set(p.attack);
     this.knobs.release.set(p.release); this.knobs.pan.set(p.pan);

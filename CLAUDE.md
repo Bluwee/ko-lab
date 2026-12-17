@@ -5,6 +5,10 @@ Startansicht ist immer der Tab **K.O. II** (Web-K.O.-II, Bibliothek, Gerätelist
 (6 prozedurale Samples) lädt beim Start und liegt auf den Pads; Groove-Patterns im SEQ.
 Vite + TypeScript, installierbare PWA (Android-Tablets), läuft komplett lokal im Browser – auch offline.
 Live: https://bluwee.github.io/ko-lab/ · Referenz der alten Single-File-Version: `archive/legacy_r2.html` (nicht im Build).
+Version nur in `package.json` pflegen (→ `__APP_VERSION__` per `vite.config.ts`, deklariert in `src/globals.d.ts`).
+
+> **Vite-Falle beim Testen:** Nach Datei-Änderungen lädt eine laufende Dev-Session geänderte Module mit `?t=…`; die Tests importieren
+> `/src/…` ohne Zeitstempel → zweite Modul-Instanz, Tests hängen bei „Zeitüberschreitung“. Vor Testläufen den Dev-Server neu starten.
 
 ## Befehle
 
@@ -18,6 +22,9 @@ npm run icons        # App-Icons (SVG + PNG) nach public/ neu erzeugen
 npm run shots -- after   # Bildschirm-Matrix (8 Größen × 3 Zustände, Simulator) → shots/after/ (Dev-Server muss laufen)
 npm run test:r11        # Runde-11-Test: Kategorie-Reiter, Import-Regeln, Laden nach Kategorie (Simulator)
 npm run test:r10        # Runde-10-Test: Bibliothek, Ordner laden, Slot-Plan, Persistenz (Simulator, Dev-Server muss laufen)
+npm run test:multi      # Upload-Test: 10 Samples Mono/Stereo, 46,875 + 32 kHz, Gegenprobe alter Upload-Weg (Simulator)
+npm run test:upload     # 21 Samples seriell + verwaiste Dateien · npm run test:stereo: Stereo-Metadaten, STEREO ALS MONO
+node tools/unusedCss.mjs   # CSS-Klassen/IDs ohne Verwendung in index.html/src (Kandidaten, von Hand prüfen)
 ```
 
 Deployment: jeder Push auf `main` → `.github/workflows/deploy.yml` (Node 20, `npm ci`, Typecheck, Build, GitHub Pages).
@@ -33,7 +40,7 @@ Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*.
 | `presets/` | 9 klassische + 3 Hip-Hop/Soul-Presets (`J Dilla Swing Warmth`, `Lo-Fi Tape Loop`, `Crisp Vinyl Snare`) |
 | `midi/` | `manager.ts` (WebMIDI, Hot-Plug, SysEx nur auf Anfrage), `drivers.ts` (K.O. II, Launchpad, generisch), `types.ts` (Treiber-Schnittstelle inkl. SysEx-Hooks), `ko2Sysex.ts` (EP-133-SysEx: packed7, Framing, FILE-Client), `ko2Device.ts` (Geräte-Dienst: Slots, Speicher, Upload/Löschen/Vorhören/Zurückholen), `deviceMap.ts` (`DEVMAP`: was KO-LAB wohin geschrieben hat), `ko2Render.ts` (Render-Cache + `THROUGHPUT`), `folderSync.ts` (`SYNC`: Ordner laden = Plan → Sichern → Diff-Upload) |
 | `mic/` | `input.ts` (Geräteauswahl, Gain, kein Monitoring), `yin.ts` (Pitch 70–1100 Hz), `keyfinder.ts` (Krumhansl-Schmuckler), `hum.ts` (Offline-Melodie-Extraktion), `melody.ts` (Live-Player + Offline-Render), `smf.ts` (SMF Type 0) |
-| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `home/` (Startseite: `index.ts` Fassade `HOME`, `model.ts`, `face.ts`, `voices.ts`, `soundEdit.ts`, `library.ts`, `onboarding.ts`, `labList.ts` (KO-LAB-Liste), `labActions.ts` (`LABACT`), `folders.ts` (Ordnerleiste, Laden)), `home.css`, `miniWave.ts`, `shell.ts` (Kopf, Statuspille, Sheets ⚙/?), `components.ts`/`components.css`/`tokens.css` (Bausteine, Runde 9; `menu`, `modal` ab Runde 10), `slotPlanUI.ts` (Slot-Plan-Editor im ⚙), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
+| `ui/` | `app.ts` (Build/Refresh/Status), `actions.ts`, `events.ts`, `knob.ts`, `rack.ts`, `wave.ts` (Waveform + Marker + Meter), `chop.ts`, `play.ts` (Pads/Keys/REC, Unteransichten `pads`/`keys`/`seq`), `seq.ts` (SEQ-Ansicht: Raster, BPM/Swing, Grooves, Bounce), `mic.ts` (MIC-Tab, **lazy** über `micLoader.ts` → `MICLAZY.ui`/`load()`, erst beim ersten Öffnen von AUFNEHMEN), `device.ts` (K.O.-II-Tab: Mehrfachauswahl, Bänke, Upload-Plan), `home/` (Startseite: `index.ts` Fassade `HOME`, `model.ts`, `face.ts`, `voices.ts`, `soundEdit.ts`, `library.ts`, `onboarding.ts`, `labList.ts` (KO-LAB-Liste), `labActions.ts` (`LABACT`), `folders.ts` (Ordnerleiste, Laden)), `home.css`, `miniWave.ts`, `shell.ts` (Kopf, Statuspille, Sheets ⚙/?), `components.ts`/`components.css`/`tokens.css` (Bausteine, Runde 9; `menu`, `modal` ab Runde 10), `slotPlanUI.ts` (Slot-Plan-Editor im ⚙), `folder.ts`, `clip.ts` (Zwischenablage), `styles.css`, `mic.css` |
 
 Boot in `src/main.ts`; ein einziger `requestAnimationFrame`-Loop rendert UI (nur wenn `bus.dirty`), Waveform, Meter, den MIC-Tab und den SEQ-Playhead (`SEQUI.frame()` läuft immer, damit die Playhead-Queue auch in anderen Tabs abgebaut wird).
 
@@ -197,6 +204,21 @@ Grundlage: inoffizielle, an echter Hardware (OS 2.5.1) verifizierte Spezifikatio
   per Label (`kolab.mic.deviceLabel`), sonst Standard + Hinweis. Fehlermeldungen unterscheiden Windows-Datenschutz und
   Chrome-Sperre (`MIC_MSG`). Diagnose: MIC-Tab → MIKROFON · DIAGNOSE. Mikrofon wird beim Verlassen des Tabs freigegeben und beim Zurückkehren wieder geöffnet.
 - Hum-Analyse: Dezimation auf ~16 kHz, YIN im 10-ms-Raster, adaptives Gate (max. −12 dB unter Spitze), Oktavfehler-Korrektur, Median-Glättung (5 Frames), Segmentierung mit Hysterese + Onset-Erkennung, Noten < 80 ms verworfen.
+
+## Aufräum-Runde 12a (v2.11)
+
+- **Upload wie das Sample-Tool** (Details im SysEx-Abschnitt). Upload-Modus ALT nur zur Diagnose.
+- **Fortschritt** immer über `KO2.setProgress(label, frac)`: Balken sofort (`KO2.onProgress`), `bus.dirty` höchstens alle 250 ms –
+  nie `bus.dirty = true` pro SysEx-Seite (baut sonst die ganze UI 60×/s neu, mitten im Upload).
+- **Hintergrund-Zugriffe** (`KO2.autoNames`: Namen für Slots, die nur „NNN.pcm“ heißen): kleine Pakete, `KO2.bg`; `KO2.run` wartet
+  darauf (`bgYield`) statt mit „NOCH BESCHÄFTIGT“ abzubrechen. Fehler bleiben still, Debug-Frame → `fail` wie immer.
+- **UI.refresh**: `estimateExport` ist während eines Durchlaufs je Sample gemerkt (JSON-Hash nur einmal), `#list` nur bei Änderung.
+  Listen der Startseite haben eigene Signaturen (`sigDev`, `LAB.sig`, `sigFilter`). Pegel (`WAVE.drawMeter`) ruht bei Stille.
+- **Persistenz**: `PERSIST.schedule` entprellt 500 ms, speichert aber spätestens 2 s nach der ersten ungesicherten Änderung.
+- **Tabs SPIELEN/AUFNEHMEN**: ohne Presets/Transport, Display kompakt, links nur SAMPLES (`#pWork`/`#pExport` nur in BEARBEITEN).
+- **Eine orange Hauptaktion** je Ansicht: `.key.primary`; Zustände (z. B. VERBUNDEN) nie orange, nur die LED.
+- **⚙-Panel**: Abschnitte `<details class="sys-sec">` K.O. II (offen) · SLOT-PLAN · AUDIO · APP; Experten-Kram unter `#koAdv` ERWEITERT.
+- **Begriffe**: „GERÄT“ nur für Audio-/MIDI-Geräte allgemein (`MIDI-GERÄT`, Ausgabegerät); sonst `K.O. II`. Festplatte = `PC-ORDNER`.
 
 ## Roadmap
 

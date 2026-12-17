@@ -305,7 +305,7 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     $('#koPort').textContent = KO2.headline();
     $('#koPort').classList.toggle('bad', !live && st !== 'off' && st !== 'connecting');
     $('#koConnect').classList.toggle('on', live);
-    $('#koConnectLbl').textContent = live ? 'VERBUNDEN' : st === 'connecting' ? 'VERBINDE …' : 'VERBINDEN';
+    $('#koConnectLbl').textContent = live ? 'NEU VERBINDEN' : st === 'connecting' ? 'VERBINDE …' : 'VERBINDEN';
     ($('#koConnect') as HTMLButtonElement).disabled = st === 'connecting';
     // Speicher
     const cap = KO2.capacityMb * MB, used = KO2.usedBytes();
@@ -405,7 +405,7 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
       const b = bankOf(s.slot).label;
       if (b !== lastBank) { h += `<div class="ko-row bank">${b}</div>`; lastBank = b; }
       const sec = this.slotSec(s.slot, s.bytes);
-      h += `<div class="ko-row dv${this.dev.set.has(s.slot) ? ' sel' : ''}" data-slot="${s.slot}" draggable="true"><span class="ck"></span><span class="sn">${String(s.slot).padStart(3, '0')}</span><span class="nm">${esc((s.name || '—').replace(/\.pcm$/i, ''))}</span><span class="sz">${sec != null ? sec.toFixed(1) + ' S' : ''}</span><span class="sz">${fmtBytes(s.bytes)}</span><button class="pl" data-play="${s.slot}" title="Am Gerät vorhören" aria-label="Slot ${s.slot} vorhören">▶</button><button class="pl" data-pull1="${s.slot}" title="Nach KO-LAB holen" aria-label="Slot ${s.slot} zurückholen">↓</button><button class="pl x" data-del="${s.slot}" title="Vom K.O. II löschen" aria-label="Slot ${s.slot} löschen">✕</button></div>`;
+      h += `<div class="ko-row dv${this.dev.set.has(s.slot) ? ' sel' : ''}" data-slot="${s.slot}" draggable="true"><span class="ck"></span><span class="sn">${String(s.slot).padStart(3, '0')}</span><span class="nm">${esc((s.name || '—').replace(/\.pcm$/i, ''))}</span><span class="sz">${sec != null ? sec.toFixed(1) + ' S' : ''}</span><span class="sz">${fmtBytes(s.bytes)}</span><button class="pl" data-play="${s.slot}" title="Am K.O. II vorhören" aria-label="Slot ${s.slot} vorhören">▶</button><button class="pl" data-pull1="${s.slot}" title="Nach KO-LAB holen" aria-label="Slot ${s.slot} zurückholen">↓</button><button class="pl x" data-del="${s.slot}" title="Vom K.O. II löschen" aria-label="Slot ${s.slot} löschen">✕</button></div>`;
     }
     $('#koSlots').innerHTML = h || '<div class="ko-empty">IN DIESER BANK IST NICHTS BELEGT</div>';
   },

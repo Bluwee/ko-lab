@@ -136,7 +136,6 @@ body.tab-ko2 .main{grid-template-columns:minmax(0,1fr)}
   .lib-body{grid-template-columns:minmax(0,1fr) 104px}
   .lib-tabs{order:2;flex-direction:column;overflow:visible;gap:2px;padding:0}
   .lib-tabs button{min-height:28px;border-radius:0 7px 7px 0;padding:0 8px}
-  .lib[data-view="lab"] .lib-body{grid-template-columns:minmax(0,1fr)}
 }
 @media (pointer:coarse){ .lib-tabs button{min-height:44px} }
 @container home (min-width:900px){ .lib .ko-list{max-height:max(240px,calc(100svh - 300px))} }

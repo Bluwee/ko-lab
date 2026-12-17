@@ -44,7 +44,7 @@
     </div>
     <div class="d-main">
       <div class="wave-wrap"><canvas id="wave" aria-label="Waveform mit Trim-Linien"></canvas><div class="marks" id="marks"></div>
-        <div class="disp-empty" id="dispEmpty"><button class="key orange" id="btnKitDisp">LOAD STARTER KIT</button><button class="key dark" id="btnPickDisp">+ DATEIEN</button></div></div>
+        <div class="disp-empty" id="dispEmpty"><button class="key primary" id="btnKitDisp">STARTER-KIT LADEN</button><button class="key" id="btnPickDisp">+ DATEIEN</button></div></div>
       <div class="meter-wrap"><canvas id="meter" aria-label="Pegelmeter"></canvas><div class="meter-lbl"><span>L</span><span>R</span></div></div>
     </div>
     <div class="d-foot">
@@ -73,27 +73,27 @@
     <aside class="left">
 
       <!-- SAMPLES -->
-      <section class="panel">
+      <section class="panel" id="pSamples">
         <div class="p-head"><span class="p-id">A</span>SAMPLES <span class="count" id="sCount">00</span>
           <div class="p-r">
-            <button class="key sm" id="btnDemo" title="Demo-Loop erzeugen">DEMO</button>
-            <button class="key sm" id="btnKit" title="6 prozedurale Hip-Hop-/Soul-Samples hinzufügen">+ STARTER KIT</button>
-            <button class="key sm dark" id="btnImport">+ IMPORT</button>
+            <button class="key sm" id="btnImport" title="Audiodateien hinzufügen (WAV, MP3, OGG, FLAC, M4A)">+ DATEIEN</button>
+            <button class="key sm" id="btnKit" title="6 prozedurale Hip-Hop-/Soul-Samples hinzufügen">+ STARTER-KIT</button>
+            <button class="key sm ghost" id="btnDemo" title="Demo-Loop (Akkorde + Beat) erzeugen">+ DEMO-LOOP</button>
           </div>
         </div>
         <div class="list" id="list"></div>
         <div class="dropzone" id="dropzone">
           <div class="dz-keys">
-            <button class="key orange" id="btnKitEmpty">LOAD STARTER KIT</button>
-            <button class="key dark" id="btnPickEmpty">+ DATEIEN WÄHLEN</button>
+            <button class="key primary" id="btnKitEmpty">STARTER-KIT LADEN</button>
+            <button class="key" id="btnPickEmpty">+ DATEIEN</button>
           </div>
           <b>KICK · SNARE · HATS · RHODES · SUB – SOFORT SPIELBAR</b>
-          ODER WAV · MP3 · OGG · FLAC · M4A HIER ABLEGEN
+          <span class="txt">oder WAV, MP3, OGG, FLAC, M4A hier ablegen</span>
         </div>
       </section>
 
       <!-- WERKSTATT -->
-      <section class="panel">
+      <section class="panel" id="pWork">
         <div class="p-head"><span class="p-id">B</span>WERKSTATT</div>
         <div class="ws-grid">
           <div id="knThr"></div>
@@ -122,18 +122,18 @@
       </section>
 
       <!-- EXPORT -->
-      <section class="panel">
+      <section class="panel" id="pExport">
         <div class="p-head"><span class="p-id">C</span>EXPORT</div>
         <div class="ex-grid">
-          <button class="key wide orange" id="btnExport">EXPORT .WAV — AKTUELLES SAMPLE</button>
-          <button class="key wide dark" id="btnZip">BATCH-EXPORT .ZIP — ALLE</button>
-          <button class="key wide" id="btnApplyAll">AKTUELLE SETTINGS AUF ALLE ANWENDEN</button>
-          <button class="key wide folder" id="btnLinkFolder">LINK FOLDER · ORDNER VERKNÜPFEN</button>
+          <button class="key wide primary" id="btnExport">EXPORT .WAV — AKTUELLES SAMPLE</button>
+          <button class="key wide" id="btnZip">ZIP-EXPORT — ALLE SAMPLES</button>
+          <button class="key wide" id="btnApplyAll">AKTUELLE EINSTELLUNGEN AUF ALLE ANWENDEN</button>
+          <button class="key wide folder" id="btnLinkFolder">PC-ORDNER VERKNÜPFEN</button>
           <div class="ex-split">
-            <button class="key dark" id="btnSaveCur">SAVE TO FOLDER<br>AKTUELL</button>
-            <button class="key dark" id="btnSaveAll">SAVE TO FOLDER<br>ALLE</button>
+            <button class="key" id="btnSaveCur">IN PC-ORDNER<br>AKTUELLES</button>
+            <button class="key" id="btnSaveAll">IN PC-ORDNER<br>ALLE</button>
           </div>
-          <div class="fine" id="folderInfo">KEIN ORDNER VERKNÜPFT</div>
+          <div class="fine" id="folderInfo">KEIN PC-ORDNER VERKNÜPFT</div>
           <div class="fine">16-BIT PCM WAV · TPDF-DITHER · VORSCHAU &amp; EXPORT NUTZEN DENSELBEN DSP-GRAPH.<br>TASTEN: LEERTASTE PLAY · L LOOP · B A/B · 1–9 PRESETS · ↑↓ SAMPLE</div>
         </div>
       </section>
@@ -212,13 +212,13 @@
             <div id="knBpm"></div>
             <div id="knSwing"></div>
             <div class="seq-grooves"><div class="f-lbl" style="margin-top:0">GROOVES</div><div class="pseg" id="seqGrooves"></div></div>
-            <button class="key" id="seqClear">CLEAR</button>
+            <button class="key" id="seqClear">LEEREN</button>
           </div>
           <div class="seq-grid" id="seqGrid"></div>
           <div class="seq-foot">
             <div class="pseg" id="seqBars"><button data-v="1">1 TAKT</button><button data-v="2">2 TAKTE</button></div>
             <button class="key orange" id="seqBounce">BOUNCE LOOP TO SAMPLES</button>
-            <button class="key dark" id="seqKit">LOAD STARTER KIT</button>
+            <button class="key" id="seqKit">STARTER-KIT LADEN</button>
           </div>
           <div class="hint">SPUREN = ERSTE 6 SAMPLES DER LISTE · STEP ANTIPPEN: AUS → AN → ACCENT · M = MUTE · VOL = SPUR-STUFE · LÄUFT LIVE DURCH DAS FX-RACK (AUCH IM PREP-TAB DREHBAR) · LEERTASTE = PLAY/STOP · PADS PER TASTATUR/MIDI DAZUSPIELEN</div>
         </div>
@@ -427,7 +427,7 @@
 <div id="helpBody" hidden>
   <section>
     <h4>KURZ ERKLÄRT</h4>
-    <p class="txt">KO-LAB ist eine Sample-Werkstatt für den K.O. II im Browser. Du bereitest Sounds vor, spielst sie auf den Pads und lädst sie per USB-C direkt in die Slots des Geräts. Alles läuft lokal – auch offline.</p>
+    <p class="txt">KO-LAB ist eine Sample-Werkstatt für den K.O. II im Browser. Du bereitest Sounds vor, spielst sie auf den Pads und lädst sie per USB-C direkt in die Slots des K.O. II. Alles läuft lokal – auch offline.</p>
     <div class="row2"><button class="key sm" id="helpTour">TOUR NEU STARTEN</button></div>
   </section>
   <section>

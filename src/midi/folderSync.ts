@@ -8,7 +8,7 @@
    Nur /sounds – Projekte werden nie gelesen oder geschrieben.
    ===================================================================== */
 import { hashOf } from '../audio/render';
-import { bus, status } from '../state/bus';
+import { bus } from '../state/bus';
 import { LIBRARY, type Folder } from '../state/library';
 import type { Sample } from '../state/store';
 import { DEVMAP } from './deviceMap';

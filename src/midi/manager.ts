@@ -145,7 +145,7 @@ export class MidiManager {
       case 'na': return { text: 'N/A', live: false };
       case 'denied': case 'off': return { text: 'OFF', live: false };
     }
-    if (!this.ports.length) return { text: 'KEIN GERÄT', live: false };
+    if (!this.ports.length) return { text: 'KEIN MIDI-GERÄT', live: false };
     const p = this.ports[0], name = (p.input.name || p.driver.label).toUpperCase().slice(0, 22);
     return { text: name + (this.ports.length > 1 ? ` +${this.ports.length - 1}` : ''), live: true };
   }

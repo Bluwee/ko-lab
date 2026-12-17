@@ -7,7 +7,7 @@ import { ENGINE } from '../audio/engine';
 import { LIVE } from '../audio/live';
 import { toAudioBuffer } from '../audio/prepare';
 import {
-  BPM_MAX, BPM_MIN, GROOVES, LEVELS, SEQ_STEPS, SEQ_TRACKS, SWING_MAX, SWING_MIN, Sequencer,
+  BPM_MAX, BPM_MIN, GROOVES, LEVELS, SEQ_TRACKS, SWING_MAX, SWING_MIN, Sequencer,
   bounceLoop, groovePattern, sanitizePattern, trackSample, type SeqPattern, type StepVal,
 } from '../audio/sequencer';
 import { bus, status } from '../state/bus';
@@ -60,7 +60,7 @@ export const SEQUI = {
 
     // Raster: Playhead-LEDs + 6 Spuren × 16 Steps in 4er-Gruppen
     const grid = $('#seqGrid');
-    const groups = (cls: string, mk: (i: number) => string) =>
+    const groups = (_cls: string, mk: (i: number) => string) =>
       Array.from({ length: 4 }, (_, gI) => `<div class="sgrp">${Array.from({ length: 4 }, (_, k) => mk(gI * 4 + k)).join('')}</div>`).join('');
     let h = `<div class="seq-row seq-leds"><div class="seq-head"><span class="st-n">STEP</span></div><div class="seq-steps">${groups('led', i => `<span class="sled${i % 4 === 0 ? ' beat' : ''}">${i + 1}</span>`)}</div></div>`;
     for (let t = 0; t < SEQ_TRACKS; t++) {
@@ -131,7 +131,7 @@ export const SEQUI = {
     const s = this.seq!;
     if (s.playing) { s.stop(); this.setPh(-1); }
     else {
-      if (!STATE.samples.length) { status('KEINE SAMPLES · ERST „LOAD STARTER KIT“ ODER EIGENE SAMPLES LADEN', 'err', 4000); return; }
+      if (!STATE.samples.length) { status('KEINE SAMPLES · ERST „STARTER-KIT LADEN“ ODER EIGENE SAMPLES HINZUFÜGEN', 'err', 4000); return; }
       s.start();
       status(`SEQ ▶ ${this.st.pattern.bpm} BPM · SWING ${Math.round(this.st.pattern.swing * 100)} % · FX-RACK LIVE DREHBAR`, 'ok', 2600);
     }

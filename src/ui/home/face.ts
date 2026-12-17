@@ -34,7 +34,7 @@ export const FACE = {
     const pads = PAD_LABELS.map((l, i) => `<button class="k2-pad" data-i="${i}"><span class="k2-top"><b class="k2-pl">${l}</b><span class="k2-ps"></span></span><span class="k2-pn"></span></button>`).join('');
     return `<div class="k2" aria-label="Web-K.O. II">
       <span class="k2-model">EP-133 K.O. II</span>
-      <div class="k2-disp" aria-label="Geräte-Display">
+      <div class="k2-disp" aria-label="Display des K.O. II">
         <div class="k2-l1" id="k2L1"></div>
         <div class="k2-cta" id="k2Cta"><button class="key primary" id="k2Primary"><span class="lbl">K.O. II VERBINDEN</span></button><p class="txt" id="k2CtaTxt"></p></div>
         <canvas id="k2Wave" aria-label="Wellenform (antippen = spielen)"></canvas>

@@ -1,7 +1,6 @@
 /* =====================================================================
    AKTIONEN – Einstellungen, Sample-Verwaltung, Import, Export, Presets, Tabs
    ===================================================================== */
-import JSZip from 'jszip';
 import { ENGINE } from '../audio/engine';
 import { LIVE } from '../audio/live';
 import { ANALYSIS, dropRenderCache, getRender } from '../audio/render';
@@ -18,7 +17,7 @@ import { UI } from './app';
 import { CHOP } from './chop';
 import { fmtBytes } from './dom';
 import { MARKS } from './wave';
-import { MICUI } from './mic';
+import { MICLAZY } from './micLoader';
 import { PLAY } from './play';
 import { SHELL } from './shell';
 
@@ -189,6 +188,7 @@ export async function exportBatch(list: Sample[] = STATE.samples): Promise<void>
       await new Promise(res => setTimeout(res, 0));
     }
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const { default: JSZip } = await import('jszip');   // ~95 KB, nur beim ZIP-Export
     const zip = new JSZip(), folder = zip.folder('KO-LAB')!;
     files.forEach(f => folder.file(f.name, f.blob));
     const z = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, m => status(`ZIP ${m.percent.toFixed(0)} %`, 'busy', 0));
@@ -217,7 +217,7 @@ export function applyToAll(): void {
   const smp = current();
   if (!smp || STATE.samples.length < 2) return;
   for (const s of STATE.samples) if (s !== smp) { s.settings = clone(smp.settings); s.preset = smp.preset; s.presetDirty = smp.presetDirty; }
-  status(`SETTINGS AUF ${STATE.samples.length - 1} WEITERE SAMPLES ANGEWENDET`, 'ok');
+  status(`EINSTELLUNGEN AUF ${STATE.samples.length - 1} WEITERE SAMPLES ANGEWENDET`, 'ok');
   bus.dirty = true;
 }
 
@@ -237,13 +237,13 @@ export function selectPreset(i: number): void {
 export function setTab(t: Tab): void {
   if (STATE.tab === t) return;
   if (STATE.tab === 'play') PLAY.allOff();
-  if (STATE.tab === 'mic') MICUI.leave();
+  if (STATE.tab === 'mic') MICLAZY.ui?.leave();
   STATE.tab = t;
   document.body.classList.remove('tab-prep', 'tab-chop', 'tab-play', 'tab-mic', 'tab-ko2');
   document.body.classList.add('tab-' + t);
   SHELL.onTab(t);
   const smp = current();
   if (t === 'chop' && smp) CHOP.ensure(smp);
-  if (t === 'mic') MICUI.enter();
+  if (t === 'mic') void MICLAZY.load().then(m => { if (STATE.tab === 'mic') m.enter(); });
   MARKS.sig = ''; bus.waveDirty = true; bus.dirty = true;
 }

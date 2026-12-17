@@ -279,7 +279,7 @@ export const MICUI = {
     this.st.countIn = false;
     this.save();
     this.setMode('rec');
-    if (await this.open()) status('EINGANG: K.O. II · GAIN 0 DB · COUNT-IN AUS · REC DRÜCKEN, DANN AM GERÄT SPIELEN', 'ok', 5000);
+    if (await this.open()) status('EINGANG: K.O. II · GAIN 0 DB · COUNT-IN AUS · REC DRÜCKEN, DANN AM K.O. II SPIELEN', 'ok', 5000);
   },
 
   renderDiag(now: number): void {
@@ -650,7 +650,7 @@ export const MICUI = {
       if (!this.hum.notes.length && rec.phase === 'idle' && !roHtml) roHtml = `<div class="sub">„REC MELODIE“ → SUMMEN/SINGEN → STOP<br><br>NOTEN ERSCHEINEN HIER ALS BALKEN</div>`;
     } else {
       this.drawScope(g, W, H, dpr);
-      if (!open && !roHtml) roHtml = `<div class="sub">MIC AKTIVIEREN · GERÄT OBEN WÄHLEN</div>`;
+      if (!open && !roHtml) roHtml = `<div class="sub">MIC AKTIVIEREN · EINGANG OBEN WÄHLEN</div>`;
     }
     if (ro.innerHTML !== roHtml) ro.innerHTML = roHtml;
     ro.classList.toggle('in-tune', inTune);

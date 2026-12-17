@@ -6,7 +6,7 @@ import { KO2 } from '../../midi/ko2Device';
 import { bus } from '../../state/bus';
 import { LIBRARY } from '../../state/library';
 import { PLAN } from '../../state/slotPlan';
-import { STATE, type PlayMode, type Sample } from '../../state/store';
+import { type PlayMode, type Sample } from '../../state/store';
 import { DEVICEUI } from '../device';
 import { pad2 } from '../dom';
 
