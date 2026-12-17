@@ -19,7 +19,8 @@ import { $ } from './dom';
 import { HOME } from './home';
 import { PLANUI } from './slotPlanUI';
 
-export const APP_VERSION = '2.10';
+/** Aus package.json (vite.config.ts → define) – nie hier pflegen */
+export const APP_VERSION = __APP_VERSION__;
 
 export const SHELL = {
   sys: null as unknown as Sheet,

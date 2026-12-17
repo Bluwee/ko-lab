@@ -1,7 +1,7 @@
 {
   "name": "ko-lab",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.11.0",
   "description": "KO-LAB – Sample-Werkstatt, FX-Rack & Mic-Studio für den EP-133 K.O. II (Vite + TypeScript PWA)",
   "type": "module",
   "scripts": {
@@ -14,7 +14,8 @@
     "test:r10": "node tools/r10test.mjs",
     "test:r11": "node tools/r11test.mjs",
     "test:upload": "node tools/uptest.mjs",
-    "test:stereo": "node tools/sttest.mjs"
+    "test:stereo": "node tools/sttest.mjs",
+    "test:multi": "node tools/multitest.mjs"
   },
   "dependencies": {
     "jszip": "^3.10.1"

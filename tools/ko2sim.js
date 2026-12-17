@@ -5,7 +5,10 @@
 // Streng wie das Gerät: Anfrage während eine Antwort aussteht → overlap + Fehler · PUT ohne vorheriges FILE INIT bzw. mit
 // parent ≠ 1000 → Daten belegen Speicher, aber Datei ohne Slot-Eintrag (fid ab 1100, ohne Namen) · commitMs = Slot erst so
 // lange nach EOF sichtbar (META davor → invalid id) · __SIM.orphan(n) = n verwaiste Dateien anlegen · __SIM.orphans = Zähler
-// rejectStereoMeta = META mit channels 2 ablehnen · metaMismatch = Metadaten passten nicht zur Datenlänge
+// rejectStereoMeta = Stereo ablehnen (PUT mit channels 2 bzw. META mit channels 2) · metaMismatch = Metadaten passten nicht zur Datenlänge
+// Kanäle/Rate/Format sind wie am Gerät (Spezifikation: „read-only, set at upload“) nur beim PUT-Öffnen setzbar: JSON hinter dem
+// Dateinamen (`name\0{"channels":2,"samplerate":46875}`), sonst Standard Mono/46 875 Hz/s16. metaRO = 'ignore' (Standard: META
+// überschreibt sie still nicht) · 'reject' (META mit abweichendem Wert → Status 1 „read only“) · 'off' (alter, nachgiebiger Simulator)
 // silent = Ein-/Ausstecken ohne statechange · bootMs = Gerät ignoriert SysEx so lange nach plug() · __SIM.foreign(n) = n Antworten auf fremde Anfragen (Sample-Tool)
 (() => {
   const p7 = raw => { const o = []; for (let i = 0; i < raw.length; i += 7) { let f = 0; const l = []; for (let b = 0; b < 7 && i + b < raw.length; b++) { if (raw[i + b] & 0x80) f |= 1 << b; l.push(raw[i + b] & 0x7f); } o.push(f, ...l); } return o; };
@@ -14,7 +17,7 @@
   const w16 = v => [(v >> 8) & 255, v & 255], w32 = v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
   const str = s => Array.from(new TextEncoder().encode(s));
   const url = Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => ['inName', 'outName', 'mf', 'busy', 'noGreet', 'noFile', 'os'].includes(k)).map(([k, v]) => [k, /^(busy|noGreet|noFile)$/.test(k) ? v !== '0' : v]));
-  const SIM = window.__SIM = { ...(window.__SIMCFG || {}), ...url, slots: new Map(), log: [], sessions: 0, wedgeOnDelete: 0, put: null, get: null, active: 0, pending: 0, inited: false, orphans: 0, commitMs: 0 };
+  const SIM = window.__SIM = { metaRO: 'ignore', ...(window.__SIMCFG || {}), ...url, slots: new Map(), log: [], sessions: 0, wedgeOnDelete: 0, put: null, get: null, active: 0, pending: 0, inited: false, orphans: 0, commitMs: 0 };
   const orphanFile = bytes => { const fid = 1100 + SIM.orphans++; SIM.slots.set(fid, { name: '', data: new Uint8Array(bytes), meta: {} }); return fid; };
   SIM.orphan = (n = 1) => { for (let i = 0; i < n; i++) orphanFile(30000); };
   // Werks-Samples
@@ -48,11 +51,19 @@
       else if (sub === 0x07 && p[1] === 0x02) { const fid = be16(p, 2), page = be16(p, 4), s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); } else { const j = str(JSON.stringify(s.meta)); out = page === 0 ? [...w16(0), ...j, 0] : []; } }
       else if (sub === 0x07 && p[1] === 0x01) { const fid = be16(p, 2), z = p.indexOf(0, 4); const m = JSON.parse(new TextDecoder().decode(new Uint8Array(p.slice(4, z)))); const s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); }
         else if (SIM.rejectStereoMeta && m.channels === 2) { st = 1; out = str('invalid channels'); }
-        else { if (m.channels && s.data.length % (2 * m.channels)) SIM.metaMismatch = true; Object.assign(s.meta, m); } }
-      else if (sub === 0x02 && p[1] === 0x00) { const flags = p[2], fid = be16(p, 3), parent = be16(p, 5), size = be32(p, 7); if (flags !== 5) { st = 1; out = str('can only create files'); } else { SIM.put = { fid, size, buf: [], ok: SIM.inited && parent === 1000, name: new TextDecoder().decode(new Uint8Array(p.slice(11, p.indexOf(0, 11)))) }; out = w16(fid); } }
+        else {
+          const ro = ['channels', 'samplerate', 'format'].filter(k => k in m && m[k] !== s.meta[k]);
+          if (ro.length && SIM.metaRO === 'reject') { st = 1; out = str('read only: ' + ro.join(',')); }
+          else { if (SIM.metaRO !== 'off') for (const k of ro) { delete m[k]; SIM.log.push(['roIgnored', fid, k]); }
+            const ch = m.channels ?? s.meta.channels; if (ch && s.data.length % (2 * ch)) SIM.metaMismatch = true; Object.assign(s.meta, m); } } }
+      else if (sub === 0x02 && p[1] === 0x00) { const flags = p[2], fid = be16(p, 3), parent = be16(p, 5), size = be32(p, 7); const z = p.indexOf(0, 11), name = new TextDecoder().decode(new Uint8Array(p.slice(11, z < 0 ? p.length : z)));
+          let om = {}; if (z >= 0 && z + 1 < p.length) { try { om = JSON.parse(new TextDecoder().decode(new Uint8Array(p.slice(z + 1)))); } catch { om = { _bad: true }; } }
+          if (flags !== 5) { st = 1; out = str('can only create files'); } else if (om._bad) { st = 1; out = str('bad metadata'); } else if (SIM.rejectStereoMeta && om.channels === 2) { st = 1; out = str('invalid channels'); }
+          else { SIM.put = { fid, size, buf: [], ok: SIM.inited && parent === 1000, name, om }; SIM.log.push(['open', fid, name, JSON.stringify(om)]); out = w16(fid); } }
       else if (sub === 0x02 && p[1] === 0x01) { const page = be16(p, 2), data = p.slice(4); if (!SIM.put) { st = 1; out = str('no file'); } else if (!data.length) { const P = SIM.put; SIM.inited = false;
           if (!P.ok) { SIM.log.push(['orphan', orphanFile(P.buf.length)]); }
-          else { const e = { name: P.name, data: new Uint8Array(P.buf), meta: {} }; if (SIM.commitMs) { SIM.slots.delete(P.fid); setTimeout(() => SIM.slots.set(P.fid, e), SIM.commitMs); } else SIM.slots.set(P.fid, e); } SIM.log.push(['put', P.fid, P.buf.length, P.size]); SIM.put = null; } else SIM.put.buf.push(...data); out = w16(page); }
+          else { const e = { name: P.name, data: new Uint8Array(P.buf), meta: SIM.metaRO === 'off' ? {} : { channels: 1, samplerate: 46875, format: 's16', ...P.om } };
+            if (e.meta.channels && e.data.length % (2 * e.meta.channels)) SIM.metaMismatch = true; if (SIM.commitMs) { SIM.slots.delete(P.fid); setTimeout(() => SIM.slots.set(P.fid, e), SIM.commitMs); } else SIM.slots.set(P.fid, e); } SIM.log.push(['put', P.fid, P.buf.length, P.size]); SIM.put = null; } else SIM.put.buf.push(...data); out = w16(page); }
       else if (sub === 0x03 && p[1] === 0x00) { const fid = be16(p, 2), s = SIM.slots.get(fid); if (!s) { st = 1; out = str('invalid id'); } else { SIM.get = s; out = [...w16(fid), 0, ...w32(s.data.length), ...str(s.name), 0]; } }
       else if (sub === 0x03 && p[1] === 0x01) { const page = be16(p, 2), s = SIM.get; const chunk = Array.from(s.data.slice(page * 324, page * 324 + 324)); if (page * 324 >= s.data.length) SIM.readPastEof = true; out = [...w16(page), ...chunk]; }
       else if (sub === 0x06) { const fid = be16(p, 1); if (p.length !== 3) { st = 1; out = str('failed to delete'); } else if (SIM.wedgeOnDelete) { SIM.active--; return send([0xF0, 0, 0x20, 0x76, 0x33, 0x33, ...str('main[331]: err lfs 6327'), 0xF7]); } else { SIM.slots.delete(fid); SIM.log.push(['del', fid]); } }

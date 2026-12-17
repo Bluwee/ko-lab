@@ -9,7 +9,7 @@ import { FACTORY_PLAN, PLAN, type SlotCat } from '../state/slotPlan';
 import { addSample, holder, type Sample } from '../state/store';
 import { DEVMAP } from './deviceMap';
 import { THROUGHPUT, renderForKo2, slotHash } from './ko2Render';
-import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, type Ko2FrameLog, type Ko2Rate, type Ko2SampleMeta, type Ko2Slot } from './ko2Sysex';
+import { KO2_NATIVE_RATE, KO2_RATES, Ko2Client, Ko2DebugFrameError, ko2Name, type Ko2FrameLog, type Ko2Rate, type Ko2SampleMeta, type Ko2Slot, type Ko2UploadMode } from './ko2Sysex';
 
 /** 16-Bit-PCM (Little-Endian, interleaved) vom Gerät → AudioBuffer (kontextunabhängig) */
 export function pcmToBuffer(pcm: Uint8Array, ch: number, rate: number): AudioBuffer | null {
@@ -66,6 +66,9 @@ const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const LISTEN_MS = 400;
 /** Hot-Plug: Gerät nach dem Einstecken kurz hochfahren lassen, dann bis zu 4 Versuche */
 const AUTO_SETTLE_MS = 700, AUTO_RETRY_MS = 1500, AUTO_TRIES = 4;
+/** Pause zwischen zwei Samples eines Uploads */
+const SAMPLE_GAP_MS = 120;
+let progressDirtyAt = 0;
 
 export interface UploadPlanItem { smp: Sample; slot: number; replaces: Ko2Slot | null }
 
@@ -102,7 +105,17 @@ export const KO2 = {
   /** Upload-Samplerate (Standard 46,875 kHz; 32 / 26,25 kHz ab OS 2.5) */
   uploadRate: ((): Ko2Rate => { try { const r = Number(localStorage.getItem('kolab.ko2rate')); return (KO2_RATES as readonly number[]).includes(r) ? r as Ko2Rate : KO2_NATIVE_RATE; } catch { return KO2_NATIVE_RATE; } })(),
   progress: { label: '', frac: 0 },
+  /** Fortschritts-Abonnent (nur der Balken) – kein kompletter UI-Neuaufbau pro Datenseite */
+  onProgress: null as (() => void) | null,
   lastError: '',
+  /** Fortschritt setzen: Balken sofort, restliche UI höchstens alle 250 ms (oder bei neuem Text) */
+  setProgress(label: string, frac: number): void {
+    const relabel = label !== this.progress.label;
+    this.progress = { label, frac };
+    this.onProgress?.();
+    const now = performance.now();
+    if (relabel || now - progressDirtyAt > 250) { progressDirtyAt = now; bus.dirty = true; }
+  },
 
   setCapacity(mb: 64 | 128): void { this.capacityMb = mb; try { localStorage.setItem('kolab.ko2mem', String(mb)); } catch { /* ok */ } bus.dirty = true; },
   setUploadRate(r: Ko2Rate): void { this.uploadRate = r; try { localStorage.setItem('kolab.ko2rate', String(r)); } catch { /* ok */ } bus.dirty = true; },
@@ -306,7 +319,7 @@ export const KO2 = {
       this.state = 'ready';
       return r;
     } catch (e) { this.fail(e); return null; }
-    finally { if (this.state === 'busy-op') this.state = 'ready'; this.progress = { label: '', frac: 0 }; bus.dirty = true; }
+    finally { if (this.state === 'busy-op') this.state = 'ready'; this.setProgress('', 0); }
   },
 
   /** Gerätelisten übernehmen und bekannte Namen einsetzen */
@@ -366,6 +379,7 @@ export const KO2 = {
     await this.run('ÜBERTRAGUNG', async c => {
       try {
         for (let i = 0; i < plan.length; i++) {
+          if (i) await sleep(SAMPLE_GAP_MS);   // dem FILE-Subsystem zwischen zwei Dateien Luft lassen
           await this.uploadOne(c, plan[i].smp, plan[i].slot, folderId, i, plan.length);
           ok.push(plan[i].slot);
         }
@@ -387,7 +401,7 @@ export const KO2 = {
       const out: { fid: number; size: number; name: string; why: string }[] = [];
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
-        this.progress = { label: `PRÜFE ${i + 1}/${nodes.length}`, frac: i / nodes.length }; bus.dirty = true;
+        this.setProgress(`PRÜFE ${i + 1}/${nodes.length}`, i / nodes.length);
         const why = n.id < 1 || n.id > 999 ? 'FID AUSSERHALB 1–999' : !n.name.trim() ? 'OHNE NAMEN' : !(await c.nodeMeta(n.id)) ? 'OHNE METADATEN' : '';
         if (why) out.push({ fid: n.id, size: n.size, name: n.name, why });
       }
@@ -397,7 +411,7 @@ export const KO2 = {
   async deleteOrphans(fids: number[]): Promise<number> {
     let n = 0;
     await this.run('AUFRÄUMEN', async c => {
-      for (const fid of fids) { this.progress = { label: `LÖSCHE fid ${fid}`, frac: n / fids.length }; bus.dirty = true; await c.deleteSoundNode(fid); DEVMAP.drop(fid); n++; }
+      for (const fid of fids) { this.setProgress(`LÖSCHE fid ${fid}`, n / fids.length); await c.deleteSoundNode(fid); DEVMAP.drop(fid); n++; }
       DEVMAP.save();
       this.applyList(await c.listSounds());
     });
@@ -405,27 +419,30 @@ export const KO2 = {
   },
 
   /** Upload-Protokoll für die Diagnose (je Sample: Slot, Bytes, Ergebnis, Dauer; max. 100) */
-  uploadLog: [] as { t: string; slot: number; bytes: number; ch?: number; rate?: number; ok: boolean; ms: number; put?: string; err?: string; code?: number }[],
+  uploadLog: [] as { t: string; slot: number; bytes: number; ch?: number; rate?: number; mode?: Ko2UploadMode; ok: boolean; ms: number; put?: string; meta?: string; err?: string; code?: number }[],
+  /** UPLOAD-MODUS (⚙ ERWEITERT): tool = wie das Sample-Tool (Standard ab v2.11) · legacy = bis v2.10 – `kolab.ko2upmode` */
+  uploadMode: ((): Ko2UploadMode => { try { return localStorage.getItem('kolab.ko2upmode') === 'legacy' ? 'legacy' : 'tool'; } catch { return 'tool'; } })(),
+  setUploadMode(m: Ko2UploadMode): void { this.uploadMode = m; try { localStorage.setItem('kolab.ko2upmode', m); } catch { /* ok */ } this.log('upmode:' + m); bus.dirty = true; },
   /** STEREO ALS MONO LADEN (halbe Größe) – `kolab.ko2mono` */
   monoUpload: (() => { try { return localStorage.getItem('kolab.ko2mono') === '1'; } catch { return false; } })(),
   setMono(on: boolean): void { this.monoUpload = on; try { localStorage.setItem('kolab.ko2mono', on ? '1' : '0'); } catch { /* ok */ } bus.dirty = true; },
 
   /** Ein Sample in einen Slot (innerhalb von run): Render-Cache → PUT → Geräte-Karte → Durchsatz messen */
   async uploadOne(c: Ko2Client, smp: Sample, slot: number, folderId: string | null, i: number, n: number): Promise<void> {
-    this.progress = { label: `RENDER ${i + 1}/${n} · ${smp.name}`, frac: i / n }; bus.dirty = true;
+    this.setProgress(`RENDER ${i + 1}/${n} · ${smp.name}`, i / n);
     const r = await renderForKo2(smp, this.uploadRate, this.monoUpload);
     // Metadaten müssen exakt zum PCM passen (Kanäle, Rate, Länge) – sonst gar nicht erst senden
     if (r.rate !== this.uploadRate || r.pcm.length !== r.frames * r.ch * 2) throw new Error(`${smp.name}: PCM passt nicht zu den Metadaten (${r.pcm.length} Byte, ${r.frames} Frames, ${r.ch} Kanäle, ${r.rate} Hz)`);
     const t0 = performance.now();
     const log = (ok: boolean, err?: string, code?: number) => {
-      this.uploadLog.push({ t: new Date().toISOString().slice(11, 23), slot, bytes: r.pcm.length, ch: r.ch, rate: r.rate, ok, ms: Math.round(performance.now() - t0),
-        put: c.lastPutAnswer.map(b => b.toString(16).padStart(2, '0')).join(' '), ...(err ? { err } : {}), ...(code != null ? { code } : {}) });
+      this.uploadLog.push({ t: new Date().toISOString().slice(11, 23), slot, bytes: r.pcm.length, ch: r.ch, rate: r.rate, mode: this.uploadMode, ok, ms: Math.round(performance.now() - t0),
+        put: c.lastPutAnswer.map(b => b.toString(16).padStart(2, '0')).join(' '), ...(ok ? { meta: JSON.stringify(c.lastMeta).slice(0, 160) } : {}), ...(err ? { err } : {}), ...(code != null ? { code } : {}) });
       if (this.uploadLog.length > 100) this.uploadLog.shift();
     };
     try {
       await c.uploadSound(slot, r.pcm, {
-        name: smp.name, channels: r.ch, samplerate: r.rate, // echte Rate des Renders
-        onProgress: f => { this.progress = { label: `SLOT ${slot} · ${smp.name}`, frac: (i + f) / n }; bus.dirty = true; },
+        name: smp.name, channels: r.ch, samplerate: r.rate, mode: this.uploadMode, // echte Rate des Renders
+        onProgress: f => this.setProgress(`SLOT ${slot} · ${smp.name}`, (i + f) / n),
       });
     } catch (e) { log(false, e instanceof Error ? e.message : String(e), (e as { status?: number }).status); throw e; }
     log(true);
@@ -442,7 +459,7 @@ export const KO2 = {
     let done = 0;
     await this.run('LÖSCHEN', async c => {
       for (let i = 0; i < slots.length; i++) {
-        this.progress = { label: `LÖSCHE SLOT ${slots[i]}`, frac: i / slots.length }; bus.dirty = true;
+        this.setProgress(`LÖSCHE SLOT ${slots[i]}`, i / slots.length);
         await c.deleteSound(slots[i]);
         done++;
       }
@@ -474,7 +491,7 @@ export const KO2 = {
     if (!s) return null;
     const w = await this.run('WELLENFORM LADEN', async c => {
       const meta = await c.getSampleMeta(slot);
-      const pcm = await c.readSound(slot, f => { this.progress = { label: `WELLENFORM SLOT ${slot}`, frac: f }; bus.dirty = true; });
+      const pcm = await c.readSound(slot, f => { this.setProgress(`WELLENFORM SLOT ${slot}`, f); });
       const ch = meta.channels === 2 ? 2 : 1, rate = Number(meta.samplerate) || KO2_NATIVE_RATE;
       const buf = pcmToBuffer(pcm, ch, rate);
       if (typeof meta.name === 'string' && meta.name) { s.name = meta.name; this.names.set(slot, meta.name); }
@@ -496,7 +513,7 @@ export const KO2 = {
   async loadNames(slots: number[]): Promise<void> {
     await this.run('NAMEN LADEN', async c => {
       for (let i = 0; i < slots.length; i++) {
-        this.progress = { label: `NAMEN ${i + 1}/${slots.length}`, frac: i / slots.length }; bus.dirty = true;
+        this.setProgress(`NAMEN ${i + 1}/${slots.length}`, i / slots.length);
         const m = await c.getSampleMeta(slots[i]);
         const s = this.occupied(slots[i]);
         if (s && typeof m.name === 'string' && m.name) { s.name = m.name; this.names.set(slots[i], m.name); }
@@ -517,9 +534,9 @@ export const KO2 = {
 
   /** Einen Slot lesen (Metadaten + PCM, nie über die Dateigröße hinaus) und als neues KO-LAB-Sample anlegen (innerhalb von run) */
   async fetchSlot(c: Ko2Client, slot: number, i: number, n: number): Promise<Sample | null> {
-    this.progress = { label: `HOLE SLOT ${slot}`, frac: i / n }; bus.dirty = true;
+    this.setProgress(`HOLE SLOT ${slot}`, i / n);
     const meta = await c.getSampleMeta(slot);
-    const pcm = await c.readSound(slot, f => { this.progress = { label: `HOLE SLOT ${slot}`, frac: (i + f) / n }; bus.dirty = true; });
+    const pcm = await c.readSound(slot, f => { this.setProgress(`HOLE SLOT ${slot}`, (i + f) / n); });
     const ch = meta.channels === 2 ? 2 : 1, rate = Number(meta.samplerate) || KO2_NATIVE_RATE;
     const buf = pcmToBuffer(pcm, ch, rate);
     if (!buf) return null;

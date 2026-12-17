@@ -379,8 +379,8 @@
 
 <!-- System-Panel (⚙) – wird von shell.ts in ein Sheet verschoben -->
 <div id="sysBody" hidden>
-  <section>
-    <h4>K.O. II</h4>
+  <details class="sys-sec" open>
+    <summary>K.O. II</summary>
     <div class="kv"><span>STATUS</span><span id="koPort">NICHT VERBUNDEN</span></div>
     <div class="row2"><button class="key sm" id="koConnect"><span class="led"></span><span id="koConnectLbl">VERBINDEN</span></button></div>
     <div class="f-lbl">SPEICHERGRÖSSE</div>
@@ -388,33 +388,39 @@
     <div class="f-lbl">UPLOAD-SAMPLERATE</div>
     <div class="pseg ko-banks" id="koRate"></div>
     <p class="txt" id="koRateHint"></p>
-    <div class="ko-diag-row"><span class="ko-info" id="koOrphInfo">Sucht Dateien ohne gültigen Sample-Eintrag (z. B. nach abgebrochenem Upload). Gelöscht wird erst nach Bestätigung.</span><button class="key sm" id="koOrphans">VERWAISTE DATEIEN SUCHEN</button></div>
-    <details class="ko-diag" id="koDiag">
-      <summary>PORTS · DIAGNOSE</summary>
-      <div class="ko-ports" id="koPorts"></div>
-      <div class="ko-diag-row"><span class="ko-info" id="koDiagInfo"></span><button class="key sm dark" id="koDiagCopy">DIAGNOSE KOPIEREN</button></div>
+    <details class="ko-diag" id="koAdv">
+      <summary>ERWEITERT · UPLOAD · DIAGNOSE</summary>
+      <div class="f-lbl">UPLOAD-MODUS</div>
+      <div class="pseg ko-banks" id="koUpMode"><button data-v="tool">WIE SAMPLE-TOOL<small>STANDARD</small></button><button data-v="legacy">ALT<small>BIS V2.10</small></button></div>
+      <p class="txt" id="koUpModeHint">Kanäle und Samplerate gehen beim Anlegen der Datei mit – wie beim offiziellen Sample-Tool.</p>
+      <div class="ko-diag-row"><span class="ko-info" id="koOrphInfo">Sucht Dateien ohne gültigen Sample-Eintrag (z. B. nach abgebrochenem Upload). Gelöscht wird erst nach Bestätigung.</span><button class="key sm" id="koOrphans">VERWAISTE DATEIEN SUCHEN</button></div>
+      <details class="ko-diag" id="koDiag">
+        <summary>PORTS · DIAGNOSE</summary>
+        <div class="ko-ports" id="koPorts"></div>
+        <div class="ko-diag-row"><span class="ko-info" id="koDiagInfo"></span><button class="key sm dark" id="koDiagCopy">DIAGNOSE KOPIEREN</button></div>
+      </details>
     </details>
-  </section>
-  <section>
-    <h4>SLOT-PLAN</h4>
+  </details>
+  <details class="sys-sec">
+    <summary>SLOT-PLAN</summary>
     <p class="txt">Eigene Kategorien auf den Slots 1–999, z. B. KICK 1–45 und VOX 46–99. Am K.O. II ändert sich dadurch nichts – KO-LAB sortiert, filtert und verteilt danach.</p>
     <div id="planEd"></div>
-  </section>
-  <section>
-    <h4>AUDIO</h4>
+  </details>
+  <details class="sys-sec">
+    <summary>AUDIO</summary>
     <div class="f-lbl">TON-AUSGABE</div>
     <select class="sel" id="outSel" aria-label="Ausgabegerät" title="Ausgabegerät für Vorschau, Pads, Keys, SEQ"></select>
     <button class="tg" id="koAudioOut"><span class="led"></span>WIEDERGABE ÜBER K.O. II</button>
     <p class="txt" id="koAudioHint"></p>
     <div class="kv"><span>LATENZ</span><span id="tagLat">—</span><span>EXPORT</span><span><span id="tagRate">46.875 KHZ</span> · 16-BIT PCM</span><span>ENGINE</span><span id="tagCtx">AUDIO: STANDBY</span></div>
     <div class="row2"><button class="key sm" id="sysMicNames" title="Gerätenamen erscheinen erst nach der Mikrofon-Freigabe">GERÄTENAMEN FREIGEBEN</button></div>
-  </section>
-  <section>
-    <h4>APP</h4>
+  </details>
+  <details class="sys-sec">
+    <summary>APP</summary>
     <div class="kv"><span>VERSION</span><span id="sysVersion"></span><span>OFFLINE</span><span id="sysOffline"></span><span>BIBLIOTHEK</span><span id="sysStore">—</span></div>
     <div class="row2"><button class="key sm" id="sysReset">DATEN ZURÜCKSETZEN</button></div>
     <p class="txt">Setzt gespeicherte Einstellungen zurück (Pattern, Ansicht, Geräteauswahl). Samples, Ordner und Slot-Plan in KO-LAB bleiben erhalten, auf dem K.O. II ändert sich nichts.</p>
-  </section>
+  </details>
 </div>
 
 <!-- Hilfe (?) -->

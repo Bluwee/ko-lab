@@ -145,6 +145,7 @@ ok('Punkt wandert zu BOOM BAP', sum.length === 1 && sum[0].startsWith('BOOM BAP'
 
 /* ---------- 5. Slot-Plan KICK 1–45 / VOX 46–99 ---------- */
 await page.click('#btnSys');
+await page.locator('.sys-sec > summary', { hasText: 'SLOT-PLAN' }).click();
 await prompt('46');
 await page.locator('#planEd .pl-row[data-r="0"] [data-a="split"]').click();
 await page.locator('#planEd .pl-row[data-r="1"] input[data-k="name"]').fill('VOX');

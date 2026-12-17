@@ -2,6 +2,9 @@ import { defineConfig, type Plugin } from 'vite';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+/** Eine Versionsquelle: package.json → __APP_VERSION__ (System-Panel, Diagnose) */
+const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+
 /**
  * Baut beim `vite build` einen Service Worker (`sw.js`) aus `pwa/sw.template.js`
  * und trägt alle erzeugten Dateien (gehashte Assets, Worklets, Public-Dateien) als Precache-Liste ein.
@@ -37,6 +40,7 @@ function kolabServiceWorker(): Plugin {
 export default defineConfig({
   // Relativer Base-Path: identisch lauffähig unter `/` (npm run dev) und unter dem GitHub-Pages-Subpfad `/ko-lab/`
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   worker: { format: 'es' },
   build: {
     target: 'es2022',

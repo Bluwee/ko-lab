@@ -105,3 +105,12 @@
 .pl-msg.err{color:#C0262D;font-weight:700}
 .pl-moves{font-size:var(--fs-xs);display:flex;flex-direction:column;gap:2px}
 .pl-moves b{letter-spacing:.1em;color:var(--orange)}
+
+/* ⚙-Panel: einklappbare Abschnitte (Runde 12a) */
+.sys-sec{display:block;border-bottom:1.5px solid var(--line);padding-bottom:var(--s3)}
+.sys-sec>summary{min-height:var(--hit);display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-xs);font-weight:800;letter-spacing:.14em;color:var(--ink);cursor:pointer;list-style:none}
+.sys-sec>summary::-webkit-details-marker{display:none}
+.sys-sec>summary::before{content:"▸";color:var(--ink2)}
+.sys-sec[open]>summary::before{content:"▾"}
+.sys-sec[open]>:not(summary){margin-top:var(--s2)}
+.sys-sec .row2,.sys-sec .tg{margin-top:var(--s2)}

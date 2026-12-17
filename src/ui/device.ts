@@ -86,6 +86,9 @@ export const DEVICEUI = {
     $('#koDiagCopy').addEventListener('click', () => { void this.copyDiag(); });
     $('#koOrphans').addEventListener('click', () => { void this.orphans(); });
     $('#koMono').addEventListener('click', () => KO2.setMono(!KO2.monoUpload));
+    $('#koUpMode').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('button'); if (b) KO2.setUploadMode(b.dataset.v === 'legacy' ? 'legacy' : 'tool'); });
+    // Fortschritt pro Datenseite: nur der Balken, kein UI-Neuaufbau
+    KO2.onProgress = () => { ($('#koProgI') as HTMLElement).style.width = Math.round(KO2.progress.frac * 100) + '%'; };
     $('#koAudioOut').addEventListener('click', () => { void this.toggleAudioOut(); });
     void this.autoConnect();
     $('#koDelete').addEventListener('click', () => { void this.deleteSel(); });
@@ -143,7 +146,7 @@ export const DEVICEUI = {
     let raw = KO2.greetRaw;
     if (KO2.info) for (const [k, v] of Object.entries(KO2.info)) if (secret(k) && v) raw = raw.split(v).join(mask(v));
     return {
-      app: 'KO-LAB', time: new Date().toISOString(), userAgent: navigator.userAgent,
+      app: 'KO-LAB', version: __APP_VERSION__, time: new Date().toISOString(), userAgent: navigator.userAgent,
       midiState: MIDI.state, sysexEnabled: MIDI.access ? MIDI.access.sysexEnabled : null,
       ports: MIDI.portInfo(),
       ko2: {
@@ -152,6 +155,7 @@ export const DEVICEUI = {
         busyWhy: KO2.state === 'busy' ? KO2.busyWhy : undefined,
         foreign: KO2.client ? { count: KO2.client.foreign.count, last: KO2.client.foreign.last ? new Date(KO2.client.foreign.last).toISOString().slice(11, 23) : '' } : null,
         history: KO2.history.map(h => new Date(h.t).toISOString().slice(11, 23) + ' ' + h.ev),
+        uploadMode: KO2.uploadMode, uploadRate: KO2.uploadRate, monoUpload: KO2.monoUpload,
         uploads: KO2.uploadLog,
         frames: KO2.frames.map(f => ({ t: new Date(f.t).toISOString().slice(11, 23), dir: f.dir, len: f.len, hex: f.hex })),
       },
@@ -328,6 +332,10 @@ Pads in Projekten, die dieses Sample nutzen, bleiben danach stumm. Das lässt si
     $('#koSkip').classList.toggle('on', this.skip);
     $('#koAutoT').classList.toggle('on', this.auto);
     $('#koMono').classList.toggle('on', KO2.monoUpload);
+    document.querySelectorAll('#koUpMode button').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.v === KO2.uploadMode));
+    $('#koUpModeHint').textContent = KO2.uploadMode === 'tool'
+      ? 'Kanäle und Samplerate gehen beim Anlegen der Datei mit – wie beim offiziellen Sample-Tool.'
+      : 'Alter Weg: Datei als NNN.pcm, Kanäle/Rate/Name erst nach dem Upload. Nur zum Vergleich.';
     $('#koStart').classList.toggle('dim', this.auto);
     document.querySelectorAll('#koRate button').forEach(b => b.classList.toggle('on', Number((b as HTMLElement).dataset.v) === KO2.uploadRate));
     $('#koRateHint').textContent = KO2.uploadRate === 46875

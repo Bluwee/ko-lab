@@ -31,6 +31,8 @@ export const KO2_NATIVE_RATE = 46875;
 /** Upload-Sampleraten: 46,875 kHz nativ, 32 / 26,25 kHz ab OS 2.5 (Speicher sparen) */
 export const KO2_RATES = [46875, 32000, 26250] as const;
 export type Ko2Rate = typeof KO2_RATES[number];
+/** tool = wie das offizielle Sample-Tool (Kanäle/Rate im PUT, Dateiname = Sample-Name) · legacy = bis v2.10 (alles per META danach) */
+export type Ko2UploadMode = 'tool' | 'legacy';
 export const ko2RateLabel = (r: number): string => r === 46875 ? '46,875 KHZ' : r === 26250 ? '26,25 KHZ' : (r / 1000).toFixed(0) + ' KHZ';
 
 /* ---------- packed7 ---------- */
@@ -304,10 +306,16 @@ export class Ko2Client {
     await this.request([0x07, 0x01, ...u16(fid), ...utf8(JSON.stringify(meta)), 0]);
   }
 
-  private async writeFile(fid: number, data: Uint8Array, parent: number, nodeName: string, flags: number, onProgress?: (f: number) => void): Promise<void> {
+  /**
+   * PUT: INIT → Öffnen → Datenseiten → leere EOF-Seite → INIT.
+   * `openMeta` = JSON, das direkt hinter dem NUL-terminierten Dateinamen im Öffnen-Befehl steht – so macht es das
+   * offizielle Sample-Tool (Mitschnitt: `name\0{"channels":1,"samplerate":46875}`, ohne abschließendes NUL).
+   */
+  private async writeFile(fid: number, data: Uint8Array, parent: number, nodeName: string, flags: number, onProgress?: (f: number) => void, openMeta?: Record<string, unknown>): Promise<void> {
     const cs = await this.fileInit(true);
     const per = putPayloadBytes(cs);
-    const open = await this.request([0x02, 0x00, flags, ...u16(fid), ...u16(parent), ...u32(data.length), ...utf8(nodeName), 0], 15000);
+    const extra = openMeta ? utf8(JSON.stringify(openMeta)) : [];
+    const open = await this.request([0x02, 0x00, flags, ...u16(fid), ...u16(parent), ...u32(data.length), ...utf8(nodeName), 0, ...extra], 15000);
     this.lastPutAnswer = open.slice(0, 8);
     if (open.length < 2) throw new Ko2Error(`PUT ohne Slot-Bestätigung (Antwort ${open.length} Byte) – Slot ${fid}`);
     if (rd16(open, 0) !== fid) throw new Ko2Error(`K.O. II meldet Slot ${rd16(open, 0)} statt ${fid}`);
@@ -367,30 +375,49 @@ export class Ko2Client {
    * nach dem EOF noch nicht kennt; danach muss der Slot im LIST mit genau dieser Größe stehen und den Namen tragen.
    * Erst dann gibt die Warteschlange den nächsten Zugriff frei. Scheitert die Bestätigung → Fehler (Upload stoppt).
    */
-  uploadSound(slot: number, pcm: Uint8Array, o: { name: string; channels: 1 | 2; samplerate?: number; onProgress?: (f: number) => void }): Promise<void> {
+  uploadSound(slot: number, pcm: Uint8Array, o: { name: string; channels: 1 | 2; samplerate?: number; mode?: Ko2UploadMode; onProgress?: (f: number) => void }): Promise<void> {
     return this.exclusive(async () => {
-      const fid = checkSlot(slot), name = ko2Name(o.name);
-      await this.writeFile(fid, pcm, SOUNDS_NODE, `${String(slot).padStart(3, '0')}.pcm`, SOUND_CREATE_FLAGS, o.onProgress);
-      const meta = { samplerate: o.samplerate ?? KO2_NATIVE_RATE, channels: o.channels, format: 's16', name };
-      for (let k = 0; ; k++) {
-        try { await this.setMeta(fid, meta); break; }
-        catch (e) {
-          if (!(e instanceof Ko2RejectError)) throw e;
-          if (k >= 5) {
-            // Daten ohne passende Metadaten spielen falsch (Stereo als Mono = halbe Geschwindigkeit) → Slot wieder entfernen
-            try { await this.fileInit(true); await this.request([0x06, ...u16(fid)], 10000); } catch { /* bleibt ggf. als Waise */ }
-            throw new Ko2RejectError(e.status, `Metadaten abgelehnt (${o.channels === 2 ? 'Stereo' : 'Mono'}, ${meta.samplerate} Hz): ${e.reason || 'ohne Text'} – Slot wieder gelöscht`);
-          }
-          await new Promise(r => setTimeout(r, 150 * (k + 1))); await this.fileInit(true);
-        }
+      const fid = checkSlot(slot), name = ko2Name(o.name), rate = o.samplerate ?? KO2_NATIVE_RATE, tool = (o.mode ?? 'tool') === 'tool';
+      const kind = `${o.channels === 2 ? 'Stereo' : 'Mono'}, ${rate} Hz`;
+      if (tool) {
+        // Wie das offizielle Sample-Tool: Kanäle + Rate gehören zum Anlegen der Datei (laut Spezifikation danach read-only),
+        // der Dateiname ist der Sample-Name. Danach nur noch den Namen als Metadatum setzen.
+        try { await this.writeFile(fid, pcm, SOUNDS_NODE, name, SOUND_CREATE_FLAGS, o.onProgress, { channels: o.channels, samplerate: rate }); }
+        catch (e) { if (e instanceof Ko2RejectError) throw new Ko2RejectError(e.status, `Anlegen abgelehnt (${kind}): ${e.reason || 'ohne Text'}`); throw e; }
+        await this.metaRetry(fid, { name }, e => new Ko2RejectError(e.status, `Name abgelehnt: ${e.reason || 'ohne Text'} – Audio liegt im Slot, Name fehlt`));
+      } else {
+        // ALT (bis v2.10): Datei als „NNN.pcm“, alle Metadaten erst nach dem Upload
+        await this.writeFile(fid, pcm, SOUNDS_NODE, `${String(slot).padStart(3, '0')}.pcm`, SOUND_CREATE_FLAGS, o.onProgress);
+        await this.metaRetry(fid, { samplerate: rate, channels: o.channels, format: 's16', name }, async e => {
+          // Daten ohne passende Metadaten spielen falsch (Stereo als Mono = halbe Geschwindigkeit) → Slot wieder entfernen
+          try { await this.fileInit(true); await this.request([0x06, ...u16(fid)], 10000); } catch { /* bleibt ggf. als Waise */ }
+          return new Ko2RejectError(e.status, `Metadaten abgelehnt (${kind}): ${e.reason || 'ohne Text'} – Slot wieder gelöscht`);
+        });
       }
       const entry = (await this.listNodes(SOUNDS_NODE)).find(n => n.id === fid);
       if (!entry) throw new Ko2Error(`Slot ${slot} fehlt nach dem Upload in der Liste des K.O. II`);
       if (entry.size !== pcm.length) throw new Ko2Error(`Slot ${slot}: ${entry.size} statt ${pcm.length} Byte auf dem K.O. II`);
       const m = await this.getMeta(fid);
-      if (m.name !== name) throw new Ko2Error(`Slot ${slot}: Name „${String(m.name ?? '')}“ statt „${name}“`);
-      if (Number(m.channels ?? 1) !== o.channels) throw new Ko2Error(`Slot ${slot}: K.O. II meldet ${String(m.channels ?? 1)} Kanal/Kanäle statt ${o.channels}`);
+      this.lastMeta = m;
+      if ((m.name ?? entry.name) !== name) throw new Ko2Error(`Slot ${slot}: Name „${String(m.name ?? entry.name)}“ statt „${name}“`);
+      if (Number(m.channels ?? 1) !== o.channels) throw new Ko2Error(`Slot ${slot}: K.O. II meldet ${String(m.channels ?? 1)} Kanal/Kanäle statt ${o.channels} – würde falsch abspielen`);
+      if (m.samplerate != null && Number(m.samplerate) !== rate) throw new Ko2Error(`Slot ${slot}: K.O. II meldet ${String(m.samplerate)} Hz statt ${rate} Hz – würde falsch abspielen`);
     });
+  }
+
+  /** Metadaten des letzten bestätigten Uploads (Diagnose) */
+  lastMeta: Ko2SampleMeta = {};
+
+  /** META schreiben; abgelehnt, solange der Slot nach dem EOF noch nicht committet ist → bis zu 6 Versuche mit Pause */
+  private async metaRetry(fid: number, meta: Ko2SampleMeta, onGiveUp: (e: Ko2RejectError) => Ko2Error | Promise<Ko2Error>): Promise<void> {
+    for (let k = 0; ; k++) {
+      try { await this.setMeta(fid, meta); return; }
+      catch (e) {
+        if (!(e instanceof Ko2RejectError)) throw e;
+        if (k >= 5) throw await onGiveUp(e);
+        await new Promise(r => setTimeout(r, 150 * (k + 1))); await this.fileInit(true);
+      }
+    }
   }
 
   /** Alle Einträge unter /sounds (Node 1000) ungefiltert – für die Suche nach verwaisten Dateien */

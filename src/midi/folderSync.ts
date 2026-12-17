@@ -103,7 +103,7 @@ export const SYNC = {
       // 3. Reste des vorherigen Ordners
       if (cleanup) for (const s of p.rest) {
         if (this.abort) { res.aborted = true; return; }
-        KO2.progress = { label: `LÖSCHE SLOT ${s}`, frac: step++ / steps }; bus.dirty = true;
+        KO2.setProgress(`LÖSCHE SLOT ${s}`, step++ / steps);
         await c.deleteSound(s);
         KO2.names.delete(s); KO2.waves.delete(s); DEVMAP.drop(s);
         res.deleted++;
